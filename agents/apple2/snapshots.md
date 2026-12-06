@@ -31,6 +31,7 @@ Serialize on the **runtime thread**. Host never touches `apple2_t`.
 | `DSKs` | Disk II path queue + mechanical state |
 | `SPrt` | SmartPort paths + handshake buffer |
 | `MBrd` | VIA + AY chip state |
+| `NSCK` | No-slot clock presence, matcher, and host-time offset. Omitted on old files: keep presence, clear offset and matcher |
 
 SSC slot type is restored like other cards (`detach` then `attach_ssc` when the
 type differs). ImageWriter raster / ACIA shift state are **not** persisted —

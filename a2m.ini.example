@@ -29,6 +29,9 @@
 [machine]
 ; enh = //e Enhanced (default); plus = Apple ][+
 model = enh
+; No Slot Clock under the //e CD ROM ($C100-$DFFF). Default on.
+; The ][+ stores the flag and has no socket. ProDOS needs a clock driver.
+; noslot_clock = true
 
 [Slots]
 ; empty | diskii | smartport | mockingboard | ssc

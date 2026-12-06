@@ -5,6 +5,7 @@
 #include "imagewriter.h"
 #include "mboard.h"
 #include "memview.h"
+#include "nsc.h"
 #include "smrtprt.h"
 #include "softswitch.h"
 #include "ssc.h"
@@ -186,6 +187,9 @@ typedef struct apple2 {
     void (*input_event)(
         void *user, uint64_t cycle, int kind, uint32_t a, uint32_t b, uint32_t c);
     void *input_event_user;
+
+    /* Dallas no-slot clock under the //e CD ROM. present is host config. */
+    apple2_nsc nsc;
 } apple2_t;
 
 enum {
@@ -232,6 +236,8 @@ void apple2_cold_reset(apple2_t *machine);
 
 void apple2_set_cpu_class(apple2_t *machine, uint32_t cpu_class);
 void apple2_set_model(apple2_t *machine, apple2_model model);
+/* Live presence. Off resets the matcher. On from off starts idle. Offset kept. */
+void apple2_set_noslot_clock(apple2_t *machine, bool present);
 
 /* Map helpers (host buffer must outlive mapping). */
 void apple2_map_read_host(apple2_t *machine, uint16_t cpu_addr, uint32_t length, uint8_t *host);

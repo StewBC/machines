@@ -9,7 +9,7 @@ cmake --build build -j
 ctest --test-dir build -L a2m --output-on-failure
 ```
 
-Expect **89** green. CTest names are `a2m.<name>`. Root `project(machines)`
+Expect **95** green. CTest names are `a2m.<name>`. Root `project(machines)`
 is the gate; do not configure `-S src/apple2`.
 
 ## Registered tests
@@ -25,6 +25,7 @@ is the gate; do not configure `-S src/apple2`.
 | `apple2_stub` | machine init/maps |
 | `cpu65_basic` | CPU |
 | `softswitch` | banking / LC / kbd / gameport |
+| `noslot_clock` | //e CD-ROM DS1216 read, set, mismatch, debug peek, snapshot |
 | `rom_boot` | //e and ][+ banners; //e Closed-Apple reset enters self-test |
 | `video_beam` | VBL / floating bus / PAGE2 / LORES / DLORES / HGR / 80-col / DHGR / mono bits |
 | `video_block_paint` | full-frame block paint (text/hgr/lores/dlores) |

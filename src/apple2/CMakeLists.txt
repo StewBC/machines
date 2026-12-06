@@ -218,6 +218,13 @@ target_compile_features(${test_cpu65_basic} PRIVATE c_std_99)
 target_link_libraries(${test_cpu65_basic} PRIVATE ${machine})
 leftover_add_test(NAME cpu65_basic COMMAND ${test_cpu65_basic})
 
+leftover_exe(test_noslot_clock
+    ${MACHINES_ROOT}/tests/apple2/machine/test_noslot_clock.c
+)
+target_compile_features(${test_noslot_clock} PRIVATE c_std_99)
+target_link_libraries(${test_noslot_clock} PRIVATE ${machine})
+leftover_add_test(NAME noslot_clock COMMAND ${test_noslot_clock})
+
 leftover_exe(test_softswitch
     ${MACHINES_ROOT}/tests/apple2/machine/test_softswitch.c
 )

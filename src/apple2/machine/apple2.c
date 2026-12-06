@@ -289,6 +289,34 @@ static void apple2_observer_complete(apple2_t *m)
     }
 }
 
+/* CD ROM ($C100-$DFFF) is selected for this access. Slot ROM, language-card
+   RAM, and $C0xx do not chip-enable the socket the clock sits under. */
+static bool apple2_nsc_sees(const apple2_t *m, uint16_t address)
+{
+    const uint8_t *page_ptr;
+    uint16_t page;
+
+    if (m == NULL || !m->nsc.present || m->model != APPLE2_MODEL_IIE_ENHANCED) {
+        return false;
+    }
+    if (address < 0xC100u || address >= 0xE000u) {
+        return false;
+    }
+    page = (uint16_t)(address >> 8);
+    page_ptr = m->pages.read_pages[page];
+    if (page_ptr == NULL) {
+        return false;
+    }
+    if (address < 0xD000u) {
+        size_t off = (size_t)(address & 0xFF00u) - 0xC000u;
+        return m->rom_c000 != NULL && page_ptr == m->rom_c000 + off;
+    }
+    {
+        size_t off = (size_t)(address & 0xFF00u) - 0xD000u;
+        return m->rom_d000 != NULL && page_ptr == m->rom_d000 + off;
+    }
+}
+
 static uint8_t apple2_bus_read(void *user, uint16_t address)
 {
     apple2_t *m = (apple2_t *)user;
@@ -329,6 +357,9 @@ static uint8_t apple2_bus_read(void *user, uint16_t address)
     }
 
     value = m->pages.read_pages[page][offset];
+    if (apple2_nsc_sees(m, address)) {
+        (void)apple2_nsc_access(&m->nsc, address, &value, false);
+    }
     apple2_report_memory_access(m, APPLE2_MEMORY_ACCESS_READ, address, value);
     return value;
 }
@@ -368,6 +399,10 @@ static void apple2_bus_write(void *user, uint16_t address, uint8_t value)
         }
     }
 
+    if (apple2_nsc_sees(m, address)) {
+        uint8_t ignored = value;
+        (void)apple2_nsc_access(&m->nsc, address, &ignored, true);
+    }
     m->pages.write_pages[page][offset] = value;
     apple2_report_memory_access(m, APPLE2_MEMORY_ACCESS_WRITE, address, value);
 }
@@ -496,6 +531,7 @@ bool apple2_init(apple2_t *machine)
 
     cpu65_reset(&machine->cpu);
     machine->prng = 0xA2A2A2A2u;
+    apple2_nsc_reset_protocol(&machine->nsc);
     return true;
 }
 
@@ -898,6 +934,7 @@ static void apple2_reset_common(apple2_t *machine, bool cold)
             mockingboard_reset(&machine->mockingboard[slot], 1);
         }
     }
+    apple2_nsc_reset_protocol(&machine->nsc);
     if (machine->ssc_slot != 0) {
         ssc_reset(&machine->ssc);
         apple2_ssc_wire_sink(machine);
@@ -927,6 +964,18 @@ void apple2_set_cpu_class(apple2_t *machine, uint32_t cpu_class)
         return;
     }
     machine->cpu.cpu.class = cpu_class;
+}
+
+void apple2_set_noslot_clock(apple2_t *machine, bool present)
+{
+    if (machine == NULL || !machine->ready) {
+        return;
+    }
+    if (machine->nsc.present == present) {
+        return;
+    }
+    apple2_nsc_reset_protocol(&machine->nsc);
+    machine->nsc.present = present;
 }
 
 void apple2_set_model(apple2_t *machine, apple2_model model)

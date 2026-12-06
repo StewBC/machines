@@ -1836,6 +1836,11 @@ static void apply_config(app_options *options, config *cfg)
             options->apple_model = model;
         }
     }
+    options->noslot_clock = config_get_bool(
+        cfg,
+        "machine",
+        "noslot_clock",
+        config_get_bool(cfg, "Machine", "noslot_clock", options->noslot_clock));
     options->show_disk_leds = config_get_bool(
         cfg, "disk", "show_disk_leds",
         config_get_bool(cfg, "config", "disk_leds", options->show_disk_leds));
@@ -2620,6 +2625,7 @@ void app_options_init(app_options *options)
     options->inspector_off_on_max = false;
     options->inspector_memory_mb = A2M_DEFAULT_INSPECTOR_MEMORY_MB;
     options->apple_model = 0; /* //e Enhanced */
+    options->noslot_clock = true;
     options->mb_slot = 4;
     options->ssc_slot = 0;
     options->slot_cards[4] = APP_SLOT_CARD_MOCKINGBOARD;
@@ -2717,6 +2723,7 @@ bool app_options_copy(app_options *dest, const app_options *src)
     dest->inspector = src->inspector;
     dest->inspector_memory_mb = src->inspector_memory_mb;
     dest->apple_model = src->apple_model;
+    dest->noslot_clock = src->noslot_clock;
     dest->mb_slot = src->mb_slot;
     dest->ssc_slot = src->ssc_slot;
     memcpy(dest->slot_cards, src->slot_cards, sizeof(dest->slot_cards));
@@ -2990,6 +2997,8 @@ bool app_options_save_shutdown(const app_options *options)
     }
 
     config_set(cfg, "machine", "model", options->apple_model == 1 ? "plus" : "enh");
+    /* Default is true; always persist so an explicit false survives. */
+    config_set_bool(cfg, "machine", "noslot_clock", options->noslot_clock);
     config_remove_prefix(cfg, "Slots", "");
     config_remove_prefix(cfg, "slots", "");
     config_remove_prefix(cfg, "Mockingboard", "");

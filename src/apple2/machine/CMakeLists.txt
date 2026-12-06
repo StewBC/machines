@@ -9,6 +9,7 @@ add_library(${machine} STATIC
     image.c
     imagewriter.c
     mboard.c
+    nsc.c
     rom_data.c
     smartport_rom.c
     ssc.c

@@ -63,6 +63,18 @@ different card type — Configure Apply and snapshot `SLOT` restore must detach
 first, then attach. Force flush: Misc → Machine `[n]` or control
 `printer-flush` (A2M/16).
 
+## No-slot clock
+
+Dallas DS1216 under the //e CD ROM (`$C100-$DFFF`), only while that read page
+is system ROM. Default **on** (`[machine] noslot_clock`, Configure **No Slot
+Clock (//e)**). Live toggle, no power cycle, no slot, no A2M/16 verb. The ][+
+stores the flag and does not answer. Time is host local time plus an offset
+(24-hour BCD), latched when the 64-bit pattern matches. A2=1 resets the matcher
+or shifts D0 out; A2=0 shifts A0 in. Debugger / `apple2_read_in_view` do not
+step it. Reset clears the matcher and keeps the offset. ProDOS still needs a
+driver (`NS.CLOCK.SYSTEM` or a patched `PRODOS`). `NSCK` in `.a2state` (v3,
+optional chunk).
+
 ## Banking / CXXX
 
 Soft-switch flags in `softswitch.h` (`A2S_*`). Language card, 80STORE, aux,
@@ -104,6 +116,6 @@ Product UI cycles named presets. Control/BP INI tokens: `map`, `main`, `aux`,
 
 ## Tests
 
-`apple2_stub`, `softswitch`, `rom_boot`, `video_beam`, `diskii`, `peripherals`,
+`apple2_stub`, `softswitch`, `noslot_clock`, `rom_boot`, `video_beam`, `diskii`, `peripherals`,
 `cxxx_map`, `memview`, `cpu65_basic`, `apple2_snapshot`, `imagewriter`,
 `ssc_printshop_smoke`.

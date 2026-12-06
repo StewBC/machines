@@ -4174,8 +4174,10 @@ static void runtime_process_command(runtime *rt, const runtime_command *cmd, boo
             runtime_publish_error(rt, "invalid slot card configuration");
             break;
         }
-        /* Live toggles (e.g. Pause on BRK) apply even when slots/model are unchanged. */
+        /* Live toggles apply even when slots/model are unchanged. */
         rt->config.machine_config.pause_on_brk = config->pause_on_brk;
+        rt->config.machine_config.noslot_clock = config->noslot_clock;
+        apple2_set_noslot_clock(&rt->machine, config->noslot_clock);
         if (cmd->data.apply_machine_config.turbo_speed_count > 0u) {
             runtime_install_turbo_ladder(
                 rt,
@@ -5206,6 +5208,7 @@ int runtime_thread_main(void *userdata)
     apple2_set_model(
         &rt->machine,
         rt->config.apple_model == 1 ? APPLE2_MODEL_II_PLUS : APPLE2_MODEL_IIE_ENHANCED);
+    apple2_set_noslot_clock(&rt->machine, rt->config.machine_config.noslot_clock);
     /* Dir before slot attach so an SSC session copies it. Created on first flush. */
     if (rt->config.printer_output_dir != NULL &&
         rt->config.printer_output_dir[0] != '\0') {

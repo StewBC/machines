@@ -2499,6 +2499,12 @@ static void frontend_draw_config_machine_tab(frontend *ui, frontend_config_dialo
         "Swap fire keys (Space = button 0)",
         &dialog->edited.keyboard_joystick_swap_buttons);
 
+    nk_layout_row_dynamic(ctx, 22.0f, 1);
+    frontend_checkbox_bool(
+        ctx,
+        "No Slot Clock (//e)",
+        &dialog->edited.noslot_clock);
+
     nk_layout_row_begin(ctx, NK_DYNAMIC, 22.0f, 2);
     nk_layout_row_push(ctx, 0.30f);
     nk_label(ctx, "Turbo (e.g. 1,4,max)", NK_TEXT_LEFT);

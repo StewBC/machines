@@ -211,6 +211,22 @@ are **Clean** and **Dirty**. Over the control port, `printer-flush` is the same
 fire-and-forget flush (`ok accepted=1`). Presence, directory, and format are not
 changed by the control port in v1.
 
+### No Slot Clock
+
+On the //e, a2m includes a Dallas no-slot clock under the CD ROM (`$C100-$DFFF`).
+It is on by default. **Configure -> Machine** shows **No Slot Clock (//e)** just
+under Swap fire keys, and `[machine] noslot_clock` saves it. OK applies the switch
+immediately. The ][+ stores the same setting and has no socket, so the guest does
+not see the chip there.
+
+The clock follows the host's local time (24-hour BCD). A program that writes a
+new time stores the difference from the host clock. Reads latch that time when
+the 64-bit pattern matches. Debugger and memory-view reads do not move the chip.
+
+ProDOS does not discover this clock by scanning slots. Stock ProDOS still has no
+date until a driver runs, such as `NS.CLOCK.SYSTEM`, or a `PRODOS` file already
+patched for the no-slot clock. The time then fills the ProDOS date.
+
 ### Machine Snapshots
 
 `--sna <file>` loads a machine snapshot (`.a2state`) at startup. Disks from `--disk`
@@ -1804,6 +1820,7 @@ below the tab body on every tab.
 | Slot 1-7 | Card in that slot: `Empty`, `Disk II`, `SmartPort`, `Mockingboard`, or `Super Serial`. Only one Mockingboard and one Super Serial Card are allowed; choosing a second slot clears the first. Installing Super Serial implies the ImageWriter II host-page sink. Applying a changed layout power-cycles the machine |
 | Keyboard Joystick | `Off`, `Stick 1`, or `Stick 2`, plus the `Numpad` or `WASD` key layout |
 | Swap fire keys | While the stick is on: Space is button 0 and fire 0 is button 1 (WASD-friendly). Off when the stick is Off |
+| No Slot Clock (//e) | Dallas no-slot clock under the //e CD ROM. On by default. Applies live. The ][+ keeps the switch and does not answer. ProDOS needs a clock driver |
 | Turbo | Comma-separated ladder, e.g. `1,max` or `1,4,8,max` |
 | History off on max | Pause only the CPU flight recorder while turbo is `max` (faster free-run) |
 | Inspector off on max (wipe Record) | When on: wipe Inspector Record (+ film) on enter `max`; restore empty Record on leave if it was on (default off) |
@@ -1903,6 +1920,7 @@ emulator removes comments.
 | Key | Value |
 |-----|-------|
 | `model` | `enh` (//e Enhanced, default) or `plus` (][+) |
+| `noslot_clock` | `true`/`false`; Dallas no-slot clock under the //e CD ROM (default `true`) |
 
 ### [Slots]
 

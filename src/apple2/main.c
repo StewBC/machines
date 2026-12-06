@@ -1797,6 +1797,7 @@ static void machine_config_from_options(
         return;
     }
     out->pause_on_brk = options->pause_on_brk;
+    out->noslot_clock = options->noslot_clock;
     out->apple_model = (uint8_t)options->apple_model;
     for (slot = 1; slot <= 7; ++slot) {
         switch (options->slot_cards[slot]) {
@@ -2688,6 +2689,7 @@ static bool apply_options_to_runtime_config(const app_options *options, runtime_
     }
     rt_config->apple_model = options->apple_model;
     rt_config->machine_config.pause_on_brk = options->pause_on_brk;
+    rt_config->machine_config.noslot_clock = options->noslot_clock;
     rt_config->machine_config.apple_model = (uint8_t)options->apple_model;
     rt_config->mb_slot = 0;
     rt_config->ssc_slot = 0;

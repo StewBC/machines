@@ -73,6 +73,8 @@ SSC presence implies ImageWriter II; Misc → Machine shows Force flush `[n]`
 OK / Save INI now: no model/card change means no reset; a model/card change is
 applied on the worker then a cold power-cycle-style reset. The turbo ladder is
 live-applied either way (keep current speed if it is still on the list).
+**No Slot Clock (//e)** sits under Swap fire keys and applies live
+(`[machine] noslot_clock`, default on).
 
 Paths: Assembler, Floppy, SmartPort, Binary, Basic, Snapshot, Printer browser
 folders.

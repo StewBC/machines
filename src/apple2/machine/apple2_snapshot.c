@@ -44,7 +44,8 @@ enum {
     TAG_SLOT = A2_SNAPSHOT_TAG('S', 'L', 'O', 'T'),
     TAG_DSKs = A2_SNAPSHOT_TAG('D', 'S', 'K', 's'),
     TAG_SPrt = A2_SNAPSHOT_TAG('S', 'P', 'r', 't'),
-    TAG_MBrd = A2_SNAPSHOT_TAG('M', 'B', 'r', 'd')
+    TAG_MBrd = A2_SNAPSHOT_TAG('M', 'B', 'r', 'd'),
+    TAG_NSCK = A2_SNAPSHOT_TAG('N', 'S', 'C', 'K')
 };
 
 typedef struct snapshot_writer {
@@ -80,6 +81,9 @@ typedef struct parsed_chunks {
     size_t sprt_len;
     const uint8_t *mbrd;
     size_t mbrd_len;
+    const uint8_t *nsc;
+    size_t nsc_len;
+    bool has_nsc;
     bool has_meta;
     bool has_cpu;
     bool has_ram;
@@ -693,6 +697,67 @@ static void write_mbrd(snapshot_writer *w, const apple2_t *m)
     end_chunk(w, chunk);
 }
 
+enum { A2_SNAPSHOT_NSC_BYTES = 40 };
+
+static void write_nsc(snapshot_writer *w, const apple2_t *m)
+{
+    size_t chunk;
+
+    begin_chunk(w, TAG_NSCK, &chunk);
+    w_u8(w, m->nsc.present ? 1u : 0u);
+    w_u8(w, m->nsc.clock_register ? 1u : 0u);
+    w_u8(w, m->nsc.write_enabled ? 1u : 0u);
+    w_u8(w, m->nsc.data_reads);
+    w_u8(w, m->nsc.data_writes);
+    w_u8(w, 0);
+    w_u8(w, 0);
+    w_u8(w, 0);
+    w_u64(w, m->nsc.clock_reg);
+    w_u64(w, m->nsc.clock_mask == 0 ? 1u : m->nsc.clock_mask);
+    w_u64(w, m->nsc.compare_mask == 0 ? 1u : m->nsc.compare_mask);
+    w_u64(w, (uint64_t)m->nsc.offset_seconds);
+    end_chunk(w, chunk);
+}
+
+static bool apply_nsc(apple2_t *m, const uint8_t *p, size_t len)
+{
+    snapshot_reader r;
+    apple2_nsc_now_fn now_fn;
+    void *now_user;
+    uint64_t clock_mask;
+    uint64_t compare_mask;
+
+    if (p == NULL || len == 0) {
+        return true;
+    }
+    if (len != A2_SNAPSHOT_NSC_BYTES) {
+        return false;
+    }
+    memset(&r, 0, sizeof(r));
+    r.data = p;
+    r.len = len;
+    r.ok = true;
+    now_fn = m->nsc.now_fn;
+    now_user = m->nsc.now_user;
+    m->nsc.present = r_u8(&r) != 0;
+    m->nsc.clock_register = r_u8(&r) != 0;
+    m->nsc.write_enabled = r_u8(&r) != 0;
+    m->nsc.data_reads = r_u8(&r);
+    m->nsc.data_writes = r_u8(&r);
+    (void)r_u8(&r);
+    (void)r_u8(&r);
+    (void)r_u8(&r);
+    m->nsc.clock_reg = r_u64(&r);
+    clock_mask = r_u64(&r);
+    compare_mask = r_u64(&r);
+    m->nsc.offset_seconds = (int64_t)r_u64(&r);
+    m->nsc.clock_mask = clock_mask == 0 ? 1u : clock_mask;
+    m->nsc.compare_mask = compare_mask == 0 ? 1u : compare_mask;
+    m->nsc.now_fn = now_fn;
+    m->nsc.now_user = now_user;
+    return r.ok;
+}
+
 static void write_all(snapshot_writer *w, const apple2_t *m)
 {
     uint32_t flags = snapshot_flags_for_machine(m);
@@ -706,6 +771,7 @@ static void write_all(snapshot_writer *w, const apple2_t *m)
     write_dsks(w, m);
     write_sprt(w, m);
     write_mbrd(w, m);
+    write_nsc(w, m);
 }
 
 size_t apple2_snapshot_size(const apple2_t *m)
@@ -822,6 +888,11 @@ static bool parse_chunks(const uint8_t *in, size_t in_len, parsed_chunks *out)
         case TAG_MBrd:
             out->mbrd = payload;
             out->mbrd_len = clen;
+            break;
+        case TAG_NSCK:
+            out->nsc = payload;
+            out->nsc_len = clen;
+            out->has_nsc = true;
             break;
         default:
             /* Unknown chunk: skip */
@@ -1464,6 +1535,20 @@ bool apple2_snapshot_load(apple2_t *m, const uint8_t *in, size_t in_len)
         !apply_sprt(m, chunks.sprt, chunks.sprt_len) ||
         !apply_mbrd(m, chunks.mbrd, chunks.mbrd_len)) {
         return false;
+    }
+    if (chunks.has_nsc) {
+        if (!apply_nsc(m, chunks.nsc, chunks.nsc_len)) {
+            return false;
+        }
+    } else {
+        apple2_nsc_now_fn now_fn = m->nsc.now_fn;
+        void *now_user = m->nsc.now_user;
+        bool present = m->nsc.present;
+        apple2_nsc_reset_protocol(&m->nsc);
+        m->nsc.offset_seconds = 0;
+        m->nsc.present = present;
+        m->nsc.now_fn = now_fn;
+        m->nsc.now_user = now_user;
     }
 
     softswitch_apply_full_map(m);

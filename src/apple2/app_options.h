@@ -147,6 +147,8 @@ typedef struct app_options {
 
     /* ---- Apple II product fields (W4) ---- */
     int apple_model; /* 0 = //e Enhanced, 1 = ][+ */
+    /* Dallas no-slot clock under the //e CD ROM. Default on. ][+ stores it and does not answer. */
+    bool noslot_clock;
     int mb_slot;     /* CLI/runtime mirror of the Mockingboard slot; 0 = off. */
     int ssc_slot;    /* CLI/runtime mirror of the SSC slot; 0 = off. */
     app_slot_card_type slot_cards[APP_SLOT_CARD_COUNT];
