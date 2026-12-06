@@ -1,6 +1,6 @@
 # a2m - An Apple II emulator written by Stefan Wessels with AI assistance, 2024-2026
 
-a2m is an Apple ][+ and Apple //e Enhanced emulator. It runs on Windows, Linux, and
+a2m runs as either an Apple ][+ or an Apple //e Enhanced. It runs on Windows, Linux, and
 macOS. It boots Disk II floppy images and SmartPort block devices (including a host
 folder as a ProDOS volume), can soft-present a Super Serial Card with an ImageWriter II
 host-page sink, can save and restore full machine snapshots, and includes a debugger
@@ -43,11 +43,12 @@ Common flags (see `--help` for the full list):
 | `--inspector` / `--no-inspector` | Enable Inspector recording (default off) |
 | `--history-off-on-max` / `--no-history-off-on-max` | Pause only the CPU flight recorder at turbo `max` (default on) |
 | `--inspector-off-on-max` / `--no-inspector-off-on-max` | Wipe Inspector Record on turbo `max` (default off) |
+| `--history-memory <MiB>` | CPU flight-recorder budget: `0` off, or `16` through `4096` (default `256`) |
+| `--inspector-memory <MiB>` | Inspector checkpoint budget: `0` off, or `16` through `4096` (default `128`) |
 | `--video-display <mode>` | Display decoder: `colour`/`color`, `white`, `green`, `amber`, or `colour,<mono>` |
 | `--kbdjoy <0\|1\|2>` | Keyboard joystick on gameport stick `1` or `2` (`0` disables) |
 | `--kbdjoy-layout <numpad\|wasd>` | Keyboard joystick layout |
 | `--turbo <list>` / `-t` | Turbo ladder, e.g. `1,max` or `1,4,8,max` |
-| `--audio-smoke` | Emit a 440 Hz test tone to verify audio output |
 
 By default, a2m loads `a2m.ini` from the current directory. The INI file stores
 configuration, window size, debugger layout, media mounts, and breakpoints.
@@ -57,12 +58,16 @@ can show that log.
 
 The Apple 2 attempts to boot from Slot 6 Drive 0 (Disk II) or Slot 7 Device 0
 (SmartPort). Those defaults can be changed in Configure or in the INI file.
+If a disk or SmartPort path cannot be mounted at startup, a2m stays paused.
+The window title shows `Paused (error)`, and the reason is written to the log.
 
 ### Disk Images
 
 Disk II supports `.nib` and `.dsk` / `.do` / `.po` for reading and writing, and `.woz`
-for reading. A controller can occupy any slot 1-7; the usual slot is 6. Each
-controller has two drives (`d0` and `d1`).
+for reading. A sector image (`.dsk`, `.do`, or `.po`) has to be exactly 143360
+bytes. A `.nib` or `.woz` that is 13-sector uses the 13-sector Disk II ROM; sector
+images are 16-sector. A controller can occupy any slot 1-7; the usual slot is 6.
+Each controller has two drives (`d0` and `d1`).
 
 Repeat `--disk` on the same drive to build a multi-image queue:
 
@@ -85,8 +90,8 @@ the Apple //e tries to boot device 0 in that slot.
 
 An INI-only `[SmartPort] boot_slot = N` setting forces startup through SmartPort unit 0
 in slot `N`. This is useful for booting an Apple ][+ or a SmartPort installed outside
-slot 7. The setting is ignored unless that slot contains a SmartPort card with unit 0
-successfully mounted.
+slot 7. A bare `--hd` path mounts slot 7 unit 0. If slot `N` is not a SmartPort, or
+unit 0 is not mounted, startup stays paused and the log says why.
 
 ### HostFS (folder as a ProDOS volume)
 
@@ -177,14 +182,13 @@ Pages are written as host BMP files under the configured output directory (defau
 startup. Each flushed page is named `YYYYMMDD-HHMMSSXX.bmp` (local time; `XX` is a
 two-digit counter that increments when more than one page is written in the same
 second). Choose the directory with `--printer-dir`, `[printer] output_dir`, or
-Configure **Paths -> printer**. Format is **`bmp` only** in v1 (colour ImageWriter
-ribbon support is planned later).
+Configure **Paths -> printer**. The format setting accepts `bmp`.
 
 From Applesoft, `PR#n` (where `n` is the SSC slot) sends subsequent `PRINT` output to
 the ImageWriter sink. Tip: after `LIST`, send a form feed (`PRINT CHR$(12)`) or use
 Force flush if the page stays Dirty. `PR#0` returns output to the screen and does
 **not** flush the current page. Print Shop's Apple ImageWriter path uses the same SSC
-slot; a manual smoke checklist is in `tests/apple2/printshop_imagewriter_smoke.md`.
+slot.
 
 Pages flush on:
 
@@ -194,9 +198,9 @@ Pages flush on:
 | Form feed (`$0C`) | Flush if dirty |
 | ImageWriter reset (ESC reset) | Flush if dirty, then clear modes |
 | SSC detach / slot clear / emulator shutdown | Flush if dirty |
-| Configure Apply / cold reset while SSC stays installed | Force-flush if dirty, then reset |
+| Configure Apply, when the SSC stays installed | Force-flush if dirty, then cold-reset |
 | **`[n]`** (Misc -> Machine) / `printer-flush` | Flush if dirty; blank pages are suppressed |
-| Warm reset (card remains) | Discard the in-progress page (no host write) |
+| Warm reset or cold reset (F8, Alt+F8, slot boot) | Discard the in-progress page (no host write) |
 | `PR#0` | No write; page stays dirty until FF / force / detach / page-full |
 
 When an SSC is installed, **Misc -> Machine** shows a printer row:
@@ -255,7 +259,7 @@ The file extension determines how the file is handled:
 | Extension | Action |
 |-----------|--------|
 | `.nib` `.dsk` `.do` `.woz` | Add the image to Disk II drive 0 (prefer slot 6, else scan 7 down to 1; ignored if no Disk II card is installed) |
-| `.po` | If the file is exactly 143360 bytes (35x16x256 floppy), treat as Disk II; otherwise live-insert as SmartPort HD (same slot scans / refuse rules as above) |
+| `.po` | If the file is exactly 143360 bytes, add it to Disk II drive 0 (same slot scan as `.dsk`). Any other readable size goes to SmartPort unit 0 (prefer slot 7, else 7 down to 1). An unreadable file is ignored |
 | `.a2state` | Load a saved machine state snapshot |
 | `.hdv` `.2mg` | Live-insert on SmartPort unit 0 (scan slots 7 down to 1; ignored if no SmartPort card is installed) |
 | anything else | Ignored |
@@ -271,18 +275,15 @@ on the right, speaker centered. Windowed host audio is 48 kHz stereo through SDL
 At turbo `max`, AY chip time still advances so music stays aligned when you return to
 1 MHz, but host PCM is not generated at free-run speed.
 
-`--audio-smoke` emits a 440 Hz tone through the same path so you can confirm that
-samples reach the host device.
-
 ## Interface
 
 ### Display
 
 When launched, a2m shows the Apple 2 display filling the window. Regular keys are
 forwarded to the emulated Apple 2. The window can be resized; the display always
-scales to fit the available area. Whether it keeps a classic 4:3 monitor shape, or
-simply stretches to fill, is the **True Aspect Ratio** setting. See **Display and
-Scaling**.
+scales to fit the available area. Whether it keeps the Apple's square-pixel shape
+(280 by 192), or simply stretches to fill, is the **True Aspect Ratio** setting.
+See **Display and Scaling**.
 
 The framebuffer is 560 x 192. 40-column text, LORES, and HGR are pixel-doubled
 horizontally; 80-column text and DHGR use the full width.
@@ -291,7 +292,7 @@ Painted modes:
 
 | Mode | What you see |
 |------|----------------|
-| 40-column text | Flash and inverse; white on black |
+| 40-column text | Flash and inverse. The colour decoder is white on black; mono uses the phosphor you picked |
 | 80-column text | Main/aux interleave |
 | LORES | 16-colour cells |
 | Double LORES | 80 half-columns from aux then main; 16-colour cells |
@@ -308,6 +309,10 @@ Double low-resolution graphics use the same 16-colour cells as LORES, but each
 scanner column is two 7-pixel half-cells (auxiliary RAM, then main). Mixed
 double LORES keeps 80-column text in the bottom four lines.
 
+80-column graphics follow the 80COL switch. 80-column lo-res is double LORES
+even when DHIRES is off. 80-column hires with no mixed text is DHGR even when
+DHIRES is off. Mixed 80-column hires stays single HGR until DHIRES is on.
+
 Press **F9** to open or close Debug Mode. Press **Alt+H** to open or close the
 in-emulator help. Press **Alt+R** to open or close **Forensics** (CPU flight
 recorder FIND UI; see **Forensics**). On macOS, **Cmd+Q** quits; on Windows and
@@ -321,9 +326,10 @@ even when Debug Mode is closed and no other indicator is visible:
 | Title | Meaning |
 |-------|---------|
 | `a2m - //e Enhanced - 1 MHz - Running` | //e Enhanced at real-time speed, executing normally |
-| `a2m - ][+ - max - Paused (reason)` | ][+ in max free-run; execution has stopped. `reason` is one of `breakpoint`, `step`, `reset`, `pause`, or `run complete` |
+| `a2m - ][+ - max - Paused (reason)` | ][+ in max free-run; execution has stopped. `reason` is `breakpoint`, `step`, `reset`, `pause`, `run complete`, `BRK`, or `error` |
 | `a2m - //e Enhanced - 8 MHz - Running` | Zip-class finite MHz, still live paint |
-| `a2m - //e Enhanced - 1 MHz - Error` | The runtime hit an error and stopped |
+| `a2m - //e Enhanced - 1 MHz - Inspect` | You are looking at a recorded moment, and the machine stays paused |
+| `a2m - //e Enhanced - 1 MHz - Error` | a2m reported a problem, and the message is in the log. The Apple may still be running; the next pause or run puts `Paused` or `Running` back in the title |
 
 This lets you tell whether the emulator is paused or running without opening the debugger.
 
@@ -364,13 +370,14 @@ not over the picture.
 
 ### Layout
 
-Two splitters divide the debug layout:
+Three splitters divide the debug layout:
 
 - A **vertical splitter** between the Apple 2 display region and the CPU/Disassembly pane.
 - A **horizontal splitter** between the upper and lower halves.
+- A **vertical splitter** between the memory view and the Misc panel.
 
 Drag the splitters to resize the panes. A **corner handle** at the bottom-right of the
-Apple 2 display region moves both splitters together; clicking it without dragging snaps
+Apple 2 display region moves that region's two splitters together; clicking it without dragging snaps
 the display region to the true aspect (see **Display and Scaling**). The window size and
 splitter positions are saved to the INI file on quit if `Save on Quit` is enabled (`-v|-r`).
 
@@ -386,7 +393,7 @@ peripherals, and Mockingboard stay in lock-step):
 |-------|-------|-----------|
 | `1` | `1 MHz` | Real-time Apple pace (about 1.02 MHz), live paint |
 | `4`, `8`, ... | `4 MHz`, `8 MHz`, ... | Zip-class finite MHz (best-effort), live paint |
-| `max` or `-1` | `max` | Free-run as fast as the host allows, still full live paint |
+| `max` or `-1` | `max` | Free-run as fast as the host allows. The beam is not painted every cycle; the picture refreshes from video RAM about 60 times a second |
 
 The first entry is the startup speed. By default entering `max` pauses only the dense
 CPU flight recorder (Configure -> Machine, or `--history-off-on-max` /
@@ -454,8 +461,8 @@ CRT or with Debug Mode up).
 |------------|----------|
 | Open Forensics | **Pauses** if the machine was running. Remembers whether you came from the CRT or the debugger. |
 | **Alt+R** / **Close** | Return to that entry surface. CRT entry resumes only if it was running when Forensics opened. Debugger entry stays paused. |
-| **F9** | Always open the debugger, paused. |
-| Successful **Land before** / **Land exact** | Same as **F9**: debugger, paused, on Misc -> Inspector. Cancel or failed land stays in Forensics. |
+| **F9** | Open the debugger. Forensics does not pause again here, so a machine you started from Forensics keeps running. |
+| Successful **Land before** / **Land exact** | Open the debugger on Misc -> Inspector, the same way as **F9**. Cancel or a failed land stays in Forensics. |
 
 FIND needs a paused machine and an HST1 recording window (`history_memory_mb` /
 the CPU flight recorder, not Inspector **Record**). Run a bit with history
@@ -487,11 +494,11 @@ With a record selected:
 | **Land before** | Land Inspect at the nearest checkpoint at or before `cyc=` (often early enough to step into the hit) |
 | **Land exact** | Land Inspect exactly at `cyc=` |
 
-If you are not yet Inspecting but checkpoints exist, either land button asks to
-**Inspect & Land** first. Landing needs an Inspector recording window. After a
-successful land, Forensics closes and the debugger opens paused on the Inspector
-tab. Cancel or a failed land leaves you in Forensics. **Alt+R** / **Close** still
-return to the entry surface as above.
+If you are not yet Inspecting but checkpoints exist, the buttons ask you to
+confirm with **Inspect & Land before** or **Inspect & Land exact**. Landing
+needs an Inspector recording window. After a successful land, Forensics closes
+and the debugger opens on the Inspector tab. Cancel or a failed land leaves you
+in Forensics. **Alt+R** / **Close** still return to the entry surface as above.
 
 The control port can land the same way: `land-inspector cycle=<n>` (quantized)
 and `land-inspector-exact cycle=<n>` (see **Remote** / **State and Snapshots**).
@@ -520,8 +527,9 @@ When the CPU is paused, all fields are editable:
 - SP, A, X, Y: two hex digits.
 - Flags: `0` (clear) or `1` (set).
 
-The `-` position in the flag row represents the unused bit; it is always 1 and cannot
-be modified.
+The `-` position is status bit 5, and you can set it. Changing A, X, or Y also
+updates N and Z to match that byte, the way a load instruction would. C, V, I,
+and D stay as they were.
 
 ## Disassembly View
 
@@ -534,17 +542,17 @@ independent of the PC.
 Each line follows this general format:
 
 ```
-C27D: WAITKEY1      E6 4E       INC RNDL
+>X C27D WAITKEY1        E6 4E    INC RNDL
 ```
 
 | Column | Meaning |
 |--------|---------|
+| `>` | The line at the program counter. Other lines leave this blank |
+| `X` or `x` | An execute breakpoint at this address. `X` is enabled, `x` is disabled. Other lines leave this blank |
 | `C27D` | Hex address |
 | `WAITKEY1` | Symbol name at that address (when available) |
 | `E6 4E` | Raw bytes |
 | `INC RNDL` | Disassembled instruction with resolved symbols |
-
-Breakpoint addresses show an indicator in the left gutter.
 
 ### Effective Address and Value
 
@@ -553,7 +561,7 @@ from the operand gain a trailing annotation showing the resolved address and,
 for memory reads and writes, the byte currently at that address:
 
 ```
-C123:             B1 FB       LDA ($FB),Y   [$4050:25]
+  C123                B1 FB    LDA ($FB),Y      [$4050:25]
 ```
 
 Here the pointer at `$FB/$FC` plus the current **Y** register resolves to
@@ -561,20 +569,17 @@ Here the pointer at `$FB/$FC` plus the current **Y** register resolves to
 CPU registers and the CPU-visible memory, so it reflects what the running CPU
 would actually read or write.
 
-The annotation appears for:
+While the machine is paused, the annotation is added for:
 
-- indexed and indirect operands, such as `$40,X`, `$40,Y`, `($40,X)`, and `($FB),Y`,
-  which show `[$addr:value]`;
-- `JMP ($xxxx)` indirect jumps, which show the resolved `[$addr]` target;
-- direct addresses, branches, `JMP`, and `JSR` operands that are shown as a
-  **label** - data references show `[$addr:value]`, branch and jump targets
-  show `[$addr]`.
+- zero-page and absolute data operands, including indexed forms such as `$40,X`
+  and `LDA $4000`, which show `[$addr:value]` (zero page uses two hex digits);
+- indirect operands, such as `($40,X)` and `($FB),Y`, which show `[$addr:value]`;
+- `JMP ($xxxx)`, which shows the resolved `[$addr]` target;
+- a branch, `JMP`, or `JSR` whose operand is drawn as a label, which shows `[$addr]`.
 
-It is deliberately omitted where the address is already plain in the operand,
-such as `LDA #$00` (immediate), `LDA $4000` (literal absolute), and
-`LDA $FB` (literal zero page). Because the annotation depends on the current
-register and memory snapshot, it is shown only while the machine is paused, and
-it is not drawn while the emulator is running.
+Immediate, implied, and accumulator operands are left plain, as are a branch,
+`JMP`, or `JSR` whose target is still a number. The annotation is not drawn
+while the emulator is running.
 
 ### Display Modes
 
@@ -583,22 +588,16 @@ The disassembly view can show bytes from any of these sources:
 | Mode | Meaning |
 |------|---------|
 | **Map** | CPU-visible address space (current bank configuration) |
-| **Main** | Physical main 48K |
-| **Aux** | Physical auxiliary 48K (//e) |
-| **LC1** | Language Card bank 1 |
-| **LC2** | Language Card bank 2 |
-| **ROM** | System ROM bytes at ROM addresses, regardless of mapping |
+| **Main** | Same bytes as Memory view Main |
+| **Aux** | Same bytes as Memory view Aux |
+| **LC1** | Same bytes as Memory view LC1 |
+| **LC2** | Same bytes as Memory view LC2 |
+| **ROM** | Same bytes as Memory view ROM |
 
 Right-click anywhere in the view to open a **Source** menu listing all six modes,
-with an asterisk next to the active choice. **Alt+M** from the keyboard cycles
-Map -> ROM -> Main -> Map.
-
-When the emulator is paused, the same popup also shows an **Access** group for the
-address under the disassembly cursor. The four `XXXX` entries are the recorded program
-counters of the last instructions that wrote to that address, oldest retained entry
-first and newest entry last. `0000` means no writer has been recorded for that slot.
-Selecting one of the entries moves the Disassembly cursor to that address, the same kind
-of jump as entering the writer PC with `Alt+A`.
+with an asterisk next to the active choice, and an **Assembly** item that toggles
+Assembly mode. **Alt+M** from the keyboard cycles Map -> ROM -> Main -> Map.
+If the current mode is Aux, LC1, or LC2, **Alt+M** returns to Map.
 
 **Alt+O** toggles Assembly mode in this same Disassembly slot while paused.
 The window title stays Disassembly. Turning the mode on follows the PC, so
@@ -710,11 +709,15 @@ The memory view has source modes that control which address space is displayed:
 | Mode | Mode border | Bytes shown |
 |------|-------------|-------------|
 | **Map** | none | CPU-visible address space (current bank configuration) |
-| **Main** | blue | Physical main 48K |
-| **Aux** | green | Physical auxiliary 48K (//e) |
-| **LC1** | purple | Language Card bank 1 |
-| **LC2** | magenta | Language Card bank 2 |
-| **ROM** | amber | System ROM bytes at ROM addresses, regardless of mapping |
+| **Main** | green | `$0000-$BFFF` from main RAM. `$C000` and up follow the CPU map |
+| **Aux** | purple | `$0000-$BFFF` from auxiliary RAM. `$C000-$C0FF` stays the main I/O image, and `$C100` up follows the CPU map |
+| **LC1** | magenta | `$D000-$FFFF` from language-card bank 1, with `$E000-$FFFF` the shared language-card RAM. Below `$D000` follows the CPU map |
+| **LC2** | amber | Same as LC1, using bank 2 |
+| **ROM** | amber | `$C100-$FFFF` from system ROM. `$0000-$BFFF` follows the CPU map |
+
+`$C000-$C0FF` in every mode is the stored I/O image, not a live soft-switch read.
+The ROM footer says `read-only`. Writes from `$C100` up are ignored. Writes below
+`$C000` still change the RAM the CPU map is using.
 
 Non-Map modes draw a colored source-mode border inside the content area.
 Map has no source-mode color; if the view is active, the separate neutral active-view
@@ -854,11 +857,11 @@ row looks like:
 ```
 Slot 6: Disk II
 [6.0] [Eject] [Insert] [Swap (01/02)]  sideA.nib
-[6.1] [Eject] [Insert]                 (empty)
+ 6.1  [Eject] [Insert]                 (empty)
 ```
 
-**[N.0]** boots device 0 of that slot (jumps to `$CN00`). Drive 1 is labelled but
-is not a boot button.
+**[N.0]** warm-resets the machine, jumps to `$CN00`, and runs, even when you
+were paused.
 
 **[Insert]** opens a file browser. For Disk II it mounts the selected image; more
 than one file can be queued and a **[Swap (current/total)]** button then appears.
@@ -919,12 +922,15 @@ Duplicate or malformed lines are rejected.
 
 Snapshots preserve the emulated machine: RAM (main and aux), CPU, soft switches,
 video beam, Disk II, SmartPort, Mockingboard, and Super Serial slot presence.
-ImageWriter page raster and ACIA shift state are not persisted; load re-attaches
-the SSC and resets the printer sink. Host `printer` output directory comes from
+ImageWriter page raster and ACIA shift state are not persisted. If the snapshot's
+SSC slot is already the live card, the page you were printing stays. If the slot
+changes, load re-attaches the SSC and resets the printer sink. Host `printer` output directory comes from
 options / INI, not from the snapshot. Host-side extras stored with the snapshot
 include the keyboard joystick port, layout, and swap-fire setting (so a quickload
-restores stick assignment without rewriting the INI). A failed load leaves the live
-machine unchanged.
+restores stick assignment without rewriting the INI). A snapshot that cannot be
+read leaves the machine alone. A snapshot that fails part way through, for example
+because a disk path is missing, can leave the machine partly updated. The window
+title then shows `Paused (error)`.
 
 **Shift+Alt+>** quicksaves to the snapshot folder (Configure -> Paths -> `snapshot`,
 which defaults to the current directory). Each quicksave creates a new timestamped
@@ -979,13 +985,10 @@ The Debugger tab shows runtime counters and the call stack.
 Step - CPU: 5  Machine: 5
 ```
 
-The step counter line resets to zero each time a step or run command is issued (F10,
-Shift+F10, F11, F12, Shift+F12) and freezes when the CPU stops. It shows how many
-cycles elapsed during that operation.
-
-Two values are shown because they can differ when video or a peripheral holds the
-bus. **CPU** is cycles the processor actually spent executing. **Machine** is wall
-clock of the Apple 2 chip, including stalls.
+The two numbers are the same CPU-cycle and machine-cycle totals as the rows above,
+counted from startup. They are not cleared when you step or run. **CPU** is cycles
+the processor spent executing. **Machine** includes time the video or a peripheral
+held the bus.
 
 ### Call Stack
 
@@ -993,23 +996,22 @@ The call stack shows the chain of active JSR calls reconstructed from the hardwa
 stack each frame. Entries have the form:
 
 ```
-E69E | JSR FF59 OLDRST
+E69E   JSR OLDRST
 ```
 
 | Part | Meaning |
 |------|---------|
 | `E69E` | Address of the JSR instruction |
-| `FF59` | Destination address (subroutine entry) |
-| `OLDRST` | Symbol name for `$FF59`, when available |
+| `JSR OLDRST` | The destination. A known symbol replaces the hex address; otherwise you see `JSR FF59` |
 
-Clicking either address in an entry moves the Disassembly view cursor to that address.
-Up to 16 entries are displayed; the list has its own scrollbar when there are more.
+Clicking either cell moves the Disassembly view cursor to that address.
+Up to 16 entries are shown, and the Misc panel scrolls with them.
 
 ## Breakpoints
 
-The Breakpoints tab lists all configured breakpoints. When no breakpoints exist, the
-tab is empty. A **[Clear All]** button appears at the top when more than one
-breakpoint is present. **[New]** opens the Breakpoint Editor.
+The Breakpoints tab always shows the heading **Breakpoints** and a **[New]** button.
+With nothing set, the tab says `No breakpoints set`. **[New]** opens the Breakpoint
+Editor. **[Clear All]** sits at the bottom when two or more breakpoints are present.
 
 ### Breakpoint Types
 
@@ -1041,18 +1043,20 @@ Step Over, Step Out, and run-N commands).
 Each entry in the list shows a label and action buttons:
 
 ```
-W[C123-C1FF] (5/10)  [Edit] [Disable] [Clear]
+X [C123-C1FF] (5:10)  [Edit] [Duplicate] [Disable] [View PC] [Clear]
 ```
 
 | Part | Meaning |
 |------|---------|
-| `R`, `W`, `RW` | Access type (read, write, or either) |
+| `X`, `R`, `W` | Access, in that order. A breakpoint can show more than one letter, such as `XRW` |
 | `[C123]` | Address; or `[C123-C1FF]` for a range |
-| `(5/10)` | Counter: total hits / repeat countdown (shown when counter is active) |
-| Action label | `Fast`, `Slow`, `Swap`, `Type`, or nothing (Break) |
+| `(5)` | Hit count, always shown |
+| `(5:10)` | Hit count and the repeat countdown, when the counter is on |
 
 - **[Edit]** opens the Breakpoint Editor.
+- **[Duplicate]** adds a copy of that breakpoint.
 - **[Disable]** / **[Enable]** toggles the breakpoint without removing it.
+- **[View PC]** moves the Disassembly cursor to the breakpoint address.
 - **[Clear]** deletes the breakpoint.
 
 Breakpoints are persisted in the INI file under the `[DEBUG]` section.
@@ -1096,14 +1100,15 @@ When Swap or Type is unchecked, its parameter field is grayed out.
 | `+N` | Move forward N steps in the queue (wraps) |
 | `-N` | Move backward N steps in the queue (wraps) |
 | `N` | Mount the Nth disk in the queue, 1-based (wraps if out of range) |
-| empty | No-op (Swap flag is set but does nothing) |
+| empty or `0` | Same as `+1`: the next image on drive 0 |
 
-The slot field is the Disk II controller slot (`1..7`).
+The slot field is the Disk II controller slot (`1..7`). Drive 1 is not swapped.
+Slot `0` is accepted in the editor and then fails when the breakpoint fires.
 
-**Counter**: enter a hit count and a repeat count. With hit count `N` and repeat count
-`M`, the action fires on the Nth hit and then every Mth hit thereafter. Set repeat to
-`0` to auto-disable the breakpoint after it fires once. Set both to 0 to disable
-counting (the Use Counter checkbox controls this).
+**Counter**: leave **Use Counter** off to fire on every hit. With it on, hit count
+`N` and repeat `M` fire on the Nth hit and then every Mth hit. Repeat `0` fires
+once and disables the breakpoint. Initial `0` with repeat `0` still fires on the
+first hit and then disables.
 
 **Type text format:**
 
@@ -1243,14 +1248,19 @@ auto_run       = no                   ; jump to run address after assembly (defa
 mli_launch     = no                   ; gate auto-run on $BF00 == $4C (default: no)
 reset          = yes                  ; Reset machine before assembling (default: yes)
 rearm_oneshots = no                   ; Rearm one-shot breakpoints before assembling (default: no)
-auto_adjust_segments = no             ; Retry overlapping segment layouts (default: no)
+auto_adjust_segments = no             ; stored with the other assembler settings
 ```
 
-When `auto_adjust_segments` is enabled, an overlap detected during pass 1 causes up
-to three fresh layout retries using the assembler's suggested starts. Pass 2 only
-runs after the layout no longer overlaps. The source file is not changed; after a
-successful adjusted assembly, an **Assembly Adjustments** dialog lists the `.segdef`
-addresses to copy back into the source.
+The Assembler tab and **Shift+Alt+A** always assemble with segment auto-adjust
+off. Turn it on from the control port with `auto-adjust-segments=1`, or from
+am65 with `-A` / `--auto-adjust-segments`. The INI key is saved and is not read
+by the Assemble button.
+
+When auto-adjust is on, an overlap detected during pass 1 causes up to three
+fresh layout retries using the assembler's suggested starts. Pass 2 only runs
+after the layout no longer overlaps. The source file is not changed; after a
+successful adjusted assembly, an **Assembly Adjustments** dialog lists the
+`.segdef` addresses to copy back into the source.
 
 ### Assembler Language
 
@@ -1318,7 +1328,7 @@ The ternary form is `condition ? true-expr : false-expr`.
 | `.drowd dw[,dw]*` | Emit 32-bit big-endian double-words |
 | `.drowq qw[,qw]*` | Emit 64-bit big-endian quad-words |
 | `.res l[,b]` | Reserve `l` bytes, filled with `b` (default `$00`) |
-| `.align v` | Advance to the next multiple of `v`, padding with zeros |
+| `.align v` | Advance to the next power-of-two boundary of `v`, padding with zeros. `v` has to be a power of two greater than zero |
 | `.string "s"` or `.asciiz "s"` | Emit string bytes; `.asciiz` appends a `\0` |
 | `.strcode e` | Set a per-character mapping expression using `_`; see below |
 | `.include "f"` | Include and assemble another source file |
@@ -1363,7 +1373,8 @@ from:
 
 `-I` entries are applied first; `.search` appends after them. Duplicate resolved
 directories are ignored. `.search` only affects `.include` / `.incbin` that appear
-**after** it. Empty or missing search directories produce a warning.
+**after** it. An empty or missing search directory fails the assemble. The
+message text begins with `Warning:`.
 
 ```
 .search "../shared"
@@ -1803,8 +1814,9 @@ becomes that write. Finite and `max` turbo keep one continuous Inspector window
 unless `inspector_off_on_max` is on (then Record is wiped on enter `max`).
 `history_off_on_max` affects only the separate CPU flight recorder.
 
-Budgets for the checkpoint ring, CPU flight recorder, and frame ring are under
-**[debug]** (and the matching CLI flags).
+Budgets for the checkpoint ring and the CPU flight recorder are `[debug]`
+keys and the `--inspector-memory` / `--history-memory` flags. The frame ring
+budget is `[debug] frame_ring_memory_mb` only.
 
 ## Configure
 
@@ -1841,7 +1853,7 @@ when the stick is enabled.
 | Symbol Files | Add symbol files and display the comma-separated list of selected files. Paths load at startup and again when Configure applies a changed list; labels appear in Disassembly / Symbol Lookup after the next symbol poll (no assemble required) |
 | Colour / Mono | Colour uses artefact colour (HGR neighbour LUT, DHGR 5-bit window). Mono paints discrete on/off bits in the selected phosphor. Live preview; Cancel restores the decoder that was active when Configure opened |
 | Mono Mode | Phosphor for Mono, and the target **Shift+Alt+C** switches to: White, Green, or Amber. Editable while Colour is selected |
-| True Aspect Ratio | Keep a classic 4:3 Apple monitor shape; off stretches the picture to fill the view |
+| True Aspect Ratio | Keep the Apple's square-pixel shape, 280 by 192; off stretches the picture to fill the view |
 | CRT Smoothing | Filter the picture instead of showing hard pixel edges; forced on by CRT Scanlines and CRT Curvature |
 | CRT Scanlines | Simulate the dark gap between raster lines; the slider sets strength from 1-100% |
 | CRT Curvature | Bend the picture toward a curved CRT surface; the slider sets amount from 1-100% |
@@ -1893,8 +1905,12 @@ settings to the named INI file.
 | Button | Effect |
 |--------|--------|
 | **[Save INI now]** | Apply the dialog settings and write the INI file immediately (including the current window size and layout splitters); Configure stays open |
-| **[OK]** | Apply all changes without writing the INI (quit still saves when Auto-save is on) |
+| **[OK]** | Apply the dialog. When Auto-save is on, this also writes the INI. Quit still saves when Auto-save is on |
 | **[Cancel]** | Discard dialog changes |
+
+With `--nosaveini`, the Auto-save checkbox is replaced by the words **Saving disabled**.
+**[Save INI now]** and **[Save Paths Only]** are still on the dialog, and neither
+writes a file.
 
 ## INI Files
 
@@ -1912,8 +1928,12 @@ movable install stays portable; farther absolute paths are kept absolute.
 Command-line media paths (`--disk`, `--hd`, and similar) stay relative to the shell's
 current directory.
 
-All section names are case-insensitive. Comment lines start with `#`. Saving from the
-emulator removes comments.
+a2m writes the section names shown below. `[machine]` and `[Machine]` are both
+read for the model and the no-slot clock. `[Window]`, `[Slots]`, `[DiskII]`, and
+`[SmartPort]` also accept that same name in the other letter case. The other
+sections are read with the spelling shown here. Keys are case-sensitive, except
+the breakpoint tokens under `[DEBUG]`. A comment line starts with `#` or `;`.
+Saving from the emulator removes comments.
 
 ### [machine]
 
@@ -1949,7 +1969,7 @@ Presence of an SSC implies the ImageWriter II sink (there is no `[printer] enabl
 
 | Key | Value |
 |-----|-------|
-| `true_aspect` | `true`/`false`; true keeps 4:3, false fills the view |
+| `true_aspect` | `true`/`false`; true keeps the 280 by 192 square-pixel shape, false fills the view |
 | `colour` | `true`/`false`; true is the artefact colour decoder (also read from `color`) |
 | `mono_mode` | `white`, `green`, or `amber`; phosphor for Mono and for **Shift+Alt+C** |
 | `crt_smoothing` | `true`/`false`; filter the picture rather than show hard pixel edges |
@@ -2094,7 +2114,10 @@ break.<addr[-addr]> = <access>[,mapping][,actions][,count=N][,reset=N]
 | `swap=N` | Mount the Nth disk in the queue, 1-based |
 | `type=text` | Inject text as Apple keystrokes (see **Type text format**) |
 | `count=N` | Fire on the Nth hit |
-| `reset=N` | Repeat interval after firing; `1` = every hit (default), `N>1` = every Nth hit, `0` = auto-disable after firing |
+| `reset=N` | Repeat interval after firing. With no `count` and no `reset`, every hit fires. If `count` is set and `reset` is omitted, the repeat reloads to that same count. `0` auto-disables after firing |
+| `swap-slot=N` | Disk II slot for `swap` (drive 0). Saved with a Swap breakpoint. `swap_slot=N` is accepted when reading |
+| `when=<expr>` | Extra test that must also be true. See below |
+| `enabled` | Leave the breakpoint active. `disabled` is the off form |
 | `disabled` | Leave the breakpoint in the list but ignore it |
 
 Examples:
@@ -2105,7 +2128,16 @@ break.D000-D3FF = write,map,fast
 break.C100 = execute,map,break,count=10,reset=2
 break.55B5 = execute,map,swap=+1
 break.55B8 = execute,map,type=\r
+break.C000 = read,map,break,when=a==$41
 ```
+
+`when=` is optional and is not in the Breakpoint Editor. Terms are separated by
+commas, with no spaces. Each term is a name, a comparison, and a number
+(`$` hex, `0x` hex, or decimal). Names are `a`, `x`, `y`, `sp`, `p`, the flags
+`n` `v` `b` `d` `i` `z` `c`, `value` (the byte of a read or write, not an
+execute breakpoint), `mem($addr)`, `raster`, and `cycle_in_line`. Comparisons
+are `==`, `!=`, `<`, `>`, `<=`, `>=`, `&` (mask set), and `!&` (mask clear).
+Every term has to be true. `i==1,a==$41` is one condition.
 
 ## Keyboard
 
@@ -2157,7 +2189,7 @@ The host keyboard maps to the Apple 2 keyboard. Common mappings:
 
 | Host Key | Apple 2 |
 |----------|---------|
-| Letters A-Z | A-Z (//e keeps case; ][+ is uppercase) |
+| Letters A-Z | Uppercase A-Z. Shift does not change a letter. Lower case arrives only through paste |
 | Digits 0-9 | 0-9 |
 | Shift + digit / symbol | The shifted Apple character (`!`, `@`, and so on) |
 | Left Command / Windows | Open-Apple (`$C061` / BUTN0) |
@@ -2183,7 +2215,7 @@ Keyboard Joystick control in the Configure dialog, or `--kbdjoy`.
 | Layout | Directions | Diagonals | Fire 0 | Fire 1 |
 |--------|------------|-----------|--------|--------|
 | `numpad` | Keypad 8 / 2 / 4 / 6 | Keypad 7 / 9 / 1 / 3 | Keypad 0 | Space |
-| `wasd` | W / S / A / D | (hold two keys) | Command / Windows | Space |
+| `wasd` | W / S / A / D | (hold two keys) | Left Command / Left Windows | Space |
 
 **Swap fire keys** (Configure, or INI `keyboard_joystick_swap_buttons`) makes Space
 primary and fire 0 secondary while the stick is on. Alt/Option is never a fire
@@ -2195,8 +2227,10 @@ gameport instead of reaching the keyboard. They type normally when the stick is
 disabled or when a debugger view has keyboard focus. The `numpad` layout uses
 keypad key codes, so Num Lock must be on.
 
-SDL gamepads: D-pad/stick, A=BUTN0, B=BUTN1. **Alt+1** / **Alt+2** map a single pad
-to stick 1 or 2, or swap two pads.
+SDL gamepads use the left stick, and the D-pad snaps that stick to an extreme.
+A is button 0, B is button 1, and X is button 2 (`$C063`). One pad starts on
+stick 1. **Alt+1** / **Alt+2** move that pad, or swap two pads between stick 1
+and stick 2.
 
 ## Remote
 
@@ -2207,7 +2241,8 @@ is disabled by default. Start it with:
 ./a2m --control-port 6510
 ```
 
-For automation without a visible window or host audio device, use headless mode:
+For automation without a visible window or host audio device, use headless mode.
+Headless mode starts paused, so send `run` when you want the machine to go:
 
 ```sh
 ./a2m --headless --control-port 6510
@@ -2255,7 +2290,7 @@ Responses begin with the same id:
 4 data memory 64 addr=0400 length=64 mode=0
 <64 raw bytes>
 5 ok addr=0400 length=4 mode=1
-6 ok
+6 ok bye
 ```
 
 Unsolicited events use request id `0` and the `event` verb (not a reply to a
@@ -2317,17 +2352,18 @@ The client should parse the byte count from the `data` header and then read exac
 many bytes before consuming the trailing newline. Do not treat binary payloads as
 newline-delimited text.
 
-Deferred work uses a single exclusive slot. A second deferred command while one is
-already active may return:
+The server reads one command, writes its reply, and then reads the next command.
+Send the next line after the reply. Unsolicited `0 event` lines can arrive before
+that reply; keep reading until the id you sent comes back.
+
+Deferred work uses a single slot. A second deferred command while one is already
+active returns:
 
 ```text
 <id> error busy deferred-response-active
-<id> error busy wait already active
 ```
 
-Clients may pipeline non-deferred requests (send several without waiting); responses
-may complete out of send order - correlate by request id. Duplicate outstanding ids
-are rejected with `bad-id`.
+`bad-id` means the request line had no id.
 
 Deferred commands time out with:
 
@@ -2346,12 +2382,13 @@ for low-latency automation; a windowed session is still paced by present/vsync.
 | `version` | `ok protocol=A2M/16 app=a2m` |
 | `capabilities` | Space-separated capability names |
 | `ping` | `ok` |
-| `quit-client` | `ok`, then the server closes the client connection |
+| `quit-client` | `ok bye`, then the server closes the client connection |
 
 `capabilities` currently includes `connection`, `introspection`, `execution`,
 `state`, `softswitches`, `step`, `turbo`, `frame`, `frame-ring`, `memory`,
 `breakpoints`, `wait`, `key`, `disk`, `snapshot`, `history`, `assemble`,
-`symbols`, `sessions`, `state-changed`, `inspector`, and `printer-flush`.
+`symbols`, `sessions`, `state-changed`, `inspector`, `printer-flush`, and
+`mli-launch`.
 `printer-flush` force-flushes a dirty ImageWriter page when an SSC is installed
 (see **Printer (ImageWriter II)**).
 
@@ -2499,7 +2536,7 @@ flight recorder for the same moment.
 | `get-frame` | Binary 560 x 192 ARGB frame |
 | `get-memory <addr> <length> <mode>` | Binary memory snapshot |
 | `set-memory <addr> <length> <mode>` | Poke bytes (raw payload; auto-pauses) |
-| `set-reg <name> <value>` | Set a CPU register (`pc`, `sp`, `a`, `x`, `y`, `p`) |
+| `set-reg <name> <value>` | Set a CPU register (`pc`, `sp`, `a`, `x`, `y`, `p`; `status` is the same byte as `p`) |
 | `load-state <path>` | Load a `.a2state` snapshot |
 | `save-state <path>` | Write a `.a2state` snapshot |
 
@@ -2522,19 +2559,19 @@ Memory modes:
 | Mode | Meaning |
 |------|---------|
 | `map` | CPU-visible memory after current banking |
-| `main` | Physical main 48K |
-| `aux` | Physical auxiliary 48K |
-| `lc1` | Language Card bank 1 |
-| `lc2` | Language Card bank 2 |
-| `rom` | System ROM |
+| `main` | Main RAM at `$0000-$BFFF`. `$C000` and up follow the CPU map |
+| `aux` | Auxiliary RAM at `$0000-$BFFF`. `$C000-$C0FF` stays the main I/O image |
+| `lc1` | Language-card bank 1 at `$D000-$FFFF` |
+| `lc2` | Language-card bank 2 at `$D000-$FFFF` |
+| `rom` | System ROM at `$C100-$FFFF`. `$0000-$BFFF` follows the CPU map |
 
 ### Waiting
 
 | Command | Meaning |
 |---------|---------|
-| `wait-paused [timeout-ms]` | Return when the machine is paused |
-| `wait-running [timeout-ms]` | Return when the machine is running |
-| `wait-frame [delta]` | Return after `delta` frames (default 1) |
+| `wait-paused [timeout-ms]` | Return when the machine is paused. The timeout defaults to 2000 ms |
+| `wait-running [timeout-ms]` | Return when the machine is running. The timeout defaults to 2000 ms |
+| `wait-frame <delta> [timeout-ms]` | Return after `delta` frames. `delta` is required and at least 1. The optional timeout defaults to 2000 ms |
 | `wait-event <name>` | Return when a named runtime event arrives |
 
 Named wait-event tokens include `paused`, `running`, `step-complete`,
@@ -2588,7 +2625,8 @@ On failure the reply is an error whose message is the assembler diagnostic:
 A successful assembly publishes the resolved symbol table. Symbol files from
 `symbol_files` / Configure **Symbol Files** (and `--symbols`) also publish into
 the same table. `find-symbol` resolves a label from the **enabled** published set
-by exact name (Symbol Filter soft-disables omit that source):
+by the full published name (Symbol Filter soft-disables omit that source).
+A label inside a scope is requested as `scope::name`.
 
 ```text
 3 find-symbol loop
@@ -2605,15 +2643,15 @@ just as the Assembler tab and Configure symbol reload do.
 | Command | Meaning |
 |---------|---------|
 | `key <byte>` | Inject one Apple keystroke (`$C000` path). `$8D` / CR becomes Return |
-| `mount [kind=diskii\|smartport] [slot] [drive] <path>` | Mount media. Omit `kind=` to infer from path (floppy exts -> Disk II; dir/`.hdv`/`.2mg` -> SmartPort; `.po` needs `kind=`). Omitted slot resolves the installed card |
+| `mount [kind=diskii\|smartport] [numbers] <path>` | Mount media. `disk` means Disk II; `hd` and `sp` mean SmartPort. Omit `kind=` to infer from path (floppy extensions to Disk II; a directory, `.hdv`, or `.2mg` to SmartPort; `.po` needs `kind=`). One number is the drive (`0` or `1`). Two numbers are the slot (`1`..`7`) and then the drive. No numbers pick the installed card and drive 0 |
 | `mount-disk ...` | Alias for `mount kind=diskii ...` |
-| `unmount [kind=diskii\|smartport] [slot] [drive]` | Eject media. Omit `kind=` only when exactly one Disk II or SmartPort card is installed |
-| `select-disk [slot] [drive] <index>` | Make the 1-based queued Disk II image current (omitted slot -> resolve; drive defaults to 0) |
-| `set-disk-writable [slot] [drive] <0\|1>` | Set the Disk II write-protect notch (`0`=read-only, `1`=writable; omitted slot -> resolve) |
+| `unmount [kind=diskii\|smartport] [numbers]` | Eject media. The numbers follow the same drive / slot-then-drive rule. Omit `kind=` only when exactly one Disk II or SmartPort card is installed |
+| `select-disk <index>` | Make that 1-based image current on drive 0 of the installed Disk II. `select-disk <drive> <index>` chooses the drive. `select-disk <slot> <drive> <index>` chooses both |
+| `set-disk-writable <0\|1>` | Set drive 0's write-protect notch (`0` read-only, `1` writable). `set-disk-writable <drive> <0\|1>` chooses the drive. `set-disk-writable <slot> <drive> <0\|1>` chooses both |
 | `break-exec <addr>` | Set an execute breakpoint |
 | `break-create <definition>` | Create a full breakpoint (same tokens as `[DEBUG]`) |
 | `break-update <id> <definition>` | Replace an existing breakpoint |
-| `break-list` | List breakpoints |
+| `break-list` | List breakpoints. `get-breakpoints` is the same command |
 | `break-enable <id> <0\|1>` | Enable or disable a breakpoint |
 | `break-clear <id>` | Clear one breakpoint (`0` = all) |
 | `break-clear-all` | Clear every breakpoint |
@@ -2656,16 +2694,15 @@ returns the scanner byte during active video and the last latch during blanking.
 Mid-frame PAGE2 and mode switches are sampled at paint time.
 
 Double low-resolution graphics use aux/main 7-pixel half-columns and the same
-16-colour LORES palette (auxiliary nibbles are remapped as on a2m). Composite
-NTSC artifact colour is not simulated; HGR and DHGR use a digital neighbour-bit
-lookup.
+16-colour LORES palette. Composite NTSC artifact colour is not simulated; HGR
+and DHGR use a digital neighbour-bit lookup.
 
 ### Disk II
 
 A Disk II card can occupy any slot. Images are nibble streams (`.nib`), 140K DOS
-order / ProDOS order (`.dsk` / `.do` / `.po`), or WOZ (read). Writes flush dirty
-tracks back to `.dsk` and `.nib`. WOZ write fidelity is limited. Each drive keeps
-an ordered multi-image queue; only one image is mounted at a time.
+order / ProDOS order (`.dsk` / `.do` / `.po`), or WOZ. Writes flush dirty
+tracks back to `.nib`, `.dsk`, `.do`, and `.po`. WOZ images are read-only.
+Each drive keeps an ordered multi-image queue; only one image is mounted at a time.
 
 ### SmartPort
 
@@ -2689,8 +2726,8 @@ LED; write activity lights the red LED.
 
 ### Joystick
 
-See **Keyboard Joystick**. A connected gamepad defaults to stick 2 mapping unless
-**Alt+1** / **Alt+2** reassign it. A gamepad and the keyboard stick may share the
+See **Keyboard Joystick**. One gamepad starts on stick 1. **Alt+1** / **Alt+2**
+reassign it, or swap two pads. A gamepad and the keyboard stick may share the
 same stick, in which case their directions and fire are combined.
 
 ### Display and Scaling
@@ -2703,7 +2740,7 @@ The `CRT` prefix marks the difference between them. **CRT Smoothing**, **CRT
 Scanlines** and **CRT Curvature** are deliberate imitations of a CRT: they add
 artifacts that were never in the Apple 2's digital signal, for looks. **True Aspect
 Ratio** carries no prefix because it is not an imitation of anything - it is the
-classic 4:3 monitor geometry.
+classic square-pixel geometry, 280 wide by 192 tall.
 
 **CRT Smoothing** filters the picture instead of drawing hard-edged pixels. CRT
 Scanlines and CRT Curvature both force CRT Smoothing on, and show it ticked and
@@ -2711,8 +2748,8 @@ greyed out while they are enabled.
 
 **True Aspect Ratio** decides the shape of the picture:
 
-- **On** - the picture keeps a 4:3 Apple monitor shape. Letterbox or pillarbox
-  fills the unused space (black).
+- **On** - the picture keeps a 280 by 192 shape, which is the framebuffer with
+  square pixels. Letterbox or pillarbox fills the unused space (black).
 - **Off** - no correction at all: the picture stretches to fill the view, whatever
   shape you have made it, and there are no bars.
 
@@ -2728,4 +2765,4 @@ correct geometry is one click away in either mode.
 - `argparse/argparse.c`, `argparse/argparse.h` - https://github.com/cofyc/argparse (MIT)
 - `whereami/whereami.c`, `whereami/whereami.h` - https://github.com/gpakosz/whereami (MIT or WTFPL v2)
 - `tiny-regex-c/re.c`, `tiny-regex-c/re.h` - https://github.com/kokke/tiny-regex-c (The Unlicense)
-- Nuklear (`src/frontend/nuklear.h`) - immediate-mode debugger UI (public domain / MIT; see the header)
+- Nuklear (`src/shell/frontend/nuklear.h`) - immediate-mode debugger UI (public domain / MIT; see the header)
