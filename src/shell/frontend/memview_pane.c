@@ -641,7 +641,8 @@ static void memview_draw_footer(
     struct nk_rect content,
     float footer_h,
     bool editable,
-    const memory_source *src)
+    const memory_source *src,
+    const char *edit_word)
 {
     struct nk_command_buffer *canvas;
     struct nk_rect footer;
@@ -659,11 +660,14 @@ static void memview_draw_footer(
     }
     field = view->edit_field == MEMVIEW_PANE_EDIT_ASCII ? "ASCII" :
         (view->edit_field == MEMVIEW_PANE_EDIT_ADDRESS ? "Address" : "Hex");
+    if (edit_word == NULL) {
+        edit_word = (editable && memview_source_writable(src)) ? "editable" : "read-only";
+    }
     snprintf(
         edit_status,
         sizeof(edit_status),
         "%s / %s",
-        (editable && memview_source_writable(src)) ? "editable" : "read-only",
+        edit_word,
         view->highbit_ascii ? "hi-bit on" : "hi-bit off");
     status_text = state->search.status[0] != '\0' ? state->search.status : edit_status;
     snprintf(address, sizeof(address), "Address: %04X", view->cursor_address);
@@ -861,8 +865,15 @@ void memview_pane_draw(
         nk_spacing(ctx, 1);
         nk_layout_row_end(ctx);
 
-        memview_draw_footer(
-            ctx, state, nk_window_get_content_region(ctx), footer_h, editable, active_src);
+        {
+            const char *edit_word = NULL;
+            if (ops != NULL && ops->edit_status != NULL) {
+                edit_word = ops->edit_status(ops->ctx, active_src, editable);
+            }
+            memview_draw_footer(
+                ctx, state, nk_window_get_content_region(ctx), footer_h,
+                editable, active_src, edit_word);
+        }
 
         if (nk_input_is_mouse_click_in_rect(&ctx->input, NK_BUTTON_RIGHT, bounds) &&
             ops != NULL && ops->open_context_menu != NULL) {

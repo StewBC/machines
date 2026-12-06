@@ -16,7 +16,6 @@
 ; split_memory_misc = 0.55
 
 [Video]
-; standard = NTSC
 ; true_aspect = true
 ; colour = true
 ; mono_mode = white

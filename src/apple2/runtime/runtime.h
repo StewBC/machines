@@ -40,10 +40,6 @@ typedef struct runtime_config {
     uint32_t active_turbo_multiplier;
     audio_buffer *audio_out;
     int audio_sample_rate;
-    const char *audio_record_path;
-    double audio_record_start_seconds;
-    double audio_record_duration_seconds;
-    int audio_smoke;
     bool autorun;
     uint32_t history_memory_mb;
     bool history_memory_mb_configured;

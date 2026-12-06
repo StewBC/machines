@@ -78,6 +78,8 @@ typedef struct memview_pane_ops {
         void *ctx, int view_index, uint16_t address, int view_count, bool running);
     void (*draw_context_menu)(void *ctx, struct nk_context *nk, memview_pane_state *state);
     float (*char_width)(void *ctx);
+    /* Optional. A short word in place of "editable" or "read-only". NULL keeps the default. */
+    const char *(*edit_status)(void *ctx, const memory_source *src, bool editable);
 } memview_pane_ops;
 
 char memview_pane_ascii(uint8_t value, bool highbit_ascii);

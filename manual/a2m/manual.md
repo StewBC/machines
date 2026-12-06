@@ -461,8 +461,8 @@ CRT or with Debug Mode up).
 |------------|----------|
 | Open Forensics | **Pauses** if the machine was running. Remembers whether you came from the CRT or the debugger. |
 | **Alt+R** / **Close** | Return to that entry surface. CRT entry resumes only if it was running when Forensics opened. Debugger entry stays paused. |
-| **F9** | Open the debugger. Forensics does not pause again here, so a machine you started from Forensics keeps running. |
-| Successful **Land before** / **Land exact** | Open the debugger on Misc -> Inspector, the same way as **F9**. Cancel or a failed land stays in Forensics. |
+| **F9** | Open the debugger, paused. |
+| Successful **Land before** / **Land exact** | Open the debugger paused on Misc -> Inspector. Cancel or a failed land stays in Forensics. |
 
 FIND needs a paused machine and an HST1 recording window (`history_memory_mb` /
 the CPU flight recorder, not Inspector **Record**). Run a bit with history
@@ -497,7 +497,7 @@ With a record selected:
 If you are not yet Inspecting but checkpoints exist, the buttons ask you to
 confirm with **Inspect & Land before** or **Inspect & Land exact**. Landing
 needs an Inspector recording window. After a successful land, Forensics closes
-and the debugger opens on the Inspector tab. Cancel or a failed land leaves you
+and the debugger opens paused on the Inspector tab. Cancel or a failed land leaves you
 in Forensics. **Alt+R** / **Close** still return to the entry surface as above.
 
 The control port can land the same way: `land-inspector cycle=<n>` (quantized)
@@ -716,8 +716,8 @@ The memory view has source modes that control which address space is displayed:
 | **ROM** | amber | `$C100-$FFFF` from system ROM. `$0000-$BFFF` follows the CPU map |
 
 `$C000-$C0FF` in every mode is the stored I/O image, not a live soft-switch read.
-The ROM footer says `read-only`. Writes from `$C100` up are ignored. Writes below
-`$C000` still change the RAM the CPU map is using.
+While the machine is paused, the ROM footer says `ROM $C100+`. Typing does not
+change those bytes. Writes below `$C000` still change the RAM the CPU map is using.
 
 Non-Map modes draw a colored source-mode border inside the content area.
 Map has no source-mode color; if the view is active, the separate neutral active-view
@@ -982,7 +982,7 @@ The Debugger tab shows runtime counters and the call stack.
 ### Step Counters
 
 ```
-Step - CPU: 5  Machine: 5
+Total - CPU: 5  Machine: 5
 ```
 
 The two numbers are the same CPU-cycle and machine-cycle totals as the rows above,
@@ -1373,8 +1373,7 @@ from:
 
 `-I` entries are applied first; `.search` appends after them. Duplicate resolved
 directories are ignored. `.search` only affects `.include` / `.incbin` that appear
-**after** it. An empty or missing search directory fails the assemble. The
-message text begins with `Warning:`.
+**after** it. An empty or missing search directory fails the assemble.
 
 ```
 .search "../shared"
@@ -1909,8 +1908,7 @@ settings to the named INI file.
 | **[Cancel]** | Discard dialog changes |
 
 With `--nosaveini`, the Auto-save checkbox is replaced by the words **Saving disabled**.
-**[Save INI now]** and **[Save Paths Only]** are still on the dialog, and neither
-writes a file.
+**[Save INI now]** and **[Save Paths Only]** are greyed out and do not write a file.
 
 ## INI Files
 

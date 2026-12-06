@@ -2720,8 +2720,15 @@ static void frontend_draw_config_paths_tab(frontend *ui, frontend_config_dialog_
     nk_layout_row_dynamic(ctx, 8.0f, 1);
     nk_spacing(ctx, 1);
     nk_layout_row_dynamic(ctx, 24.0f, 1);
-    if (nk_button_label(ctx, "Save Paths Only")) {
+    if (ui->config_dialog.edited.no_save_ini) {
+        nk_widget_disable_begin(ctx);
+    }
+    if (nk_button_label(ctx, "Save Paths Only") &&
+        !ui->config_dialog.edited.no_save_ini) {
         frontend_push_simple_intent(ui, FRONTEND_DEBUGGER_INTENT_SAVE_PATHS_ONLY);
+    }
+    if (ui->config_dialog.edited.no_save_ini) {
+        nk_widget_disable_end(ctx);
     }
 }
 
@@ -2874,7 +2881,12 @@ static void frontend_draw_config_dialog(frontend *ui, int width, int height)
             }
 
             nk_layout_row_dynamic(ctx, 24.0f, 3);
-            if (nk_button_label(ctx, "Save INI now") && frontend_config_validate(dialog)) {
+            if (dialog->edited.no_save_ini) {
+                nk_widget_disable_begin(ctx);
+            }
+            if (nk_button_label(ctx, "Save INI now") &&
+                !dialog->edited.no_save_ini &&
+                frontend_config_validate(dialog)) {
                 bool roms_changed = frontend_config_roms_changed(&dialog->original, &dialog->edited);
                 frontend_config_apply_result result = {
                     .accepted = true,
@@ -2887,6 +2899,9 @@ static void frontend_draw_config_dialog(frontend *ui, int width, int height)
                 if (frontend_push_save_ini_now_intent(ui, &dialog->edited, &result)) {
                     dialog->error[0] = '\0';
                 }
+            }
+            if (dialog->edited.no_save_ini) {
+                nk_widget_disable_end(ctx);
             }
             if (nk_button_label(ctx, "OK") && frontend_config_validate(dialog)) {
                 bool roms_changed = frontend_config_roms_changed(&dialog->original, &dialog->edited);

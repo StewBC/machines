@@ -1703,7 +1703,6 @@ static bool frontend_config_prepare_edit_buffers(frontend_config_dialog_state *d
 {
     return
         frontend_config_reserve_string(&dialog->edited.ini_path, 1024) &&
-        frontend_config_reserve_string(&dialog->edited.video_standard, 16) &&
         frontend_config_reserve_string(&dialog->edited.turbo_multipliers, 256) &&
         frontend_config_reserve_string(&dialog->edited.symbol_files, 1024) &&
         frontend_config_reserve_string(&dialog->edited.keyboard_joystick_layout, 16) &&
@@ -2363,11 +2362,6 @@ static bool frontend_config_validate(frontend_config_dialog_state *dialog)
     return true;
 }
 
-static bool frontend_config_standard_changed(const app_options *a, const app_options *b)
-{
-    return !frontend_string_equal(a->video_standard, b->video_standard);
-}
-
 static bool frontend_config_symbols_changed(const app_options *a, const app_options *b)
 {
     return !frontend_string_equal(a->symbol_files, b->symbol_files);
@@ -2695,8 +2689,15 @@ static void frontend_draw_config_paths_tab(frontend *ui, frontend_config_dialog_
     nk_layout_row_dynamic(ctx, 8.0f, 1);
     nk_spacing(ctx, 1);
     nk_layout_row_dynamic(ctx, 24.0f, 1);
-    if (nk_button_label(ctx, "Save Paths Only")) {
+    if (ui->config_dialog.edited.no_save_ini) {
+        nk_widget_disable_begin(ctx);
+    }
+    if (nk_button_label(ctx, "Save Paths Only") &&
+        !ui->config_dialog.edited.no_save_ini) {
         frontend_push_simple_intent(ui, FRONTEND_DEBUGGER_INTENT_SAVE_PATHS_ONLY);
+    }
+    if (ui->config_dialog.edited.no_save_ini) {
+        nk_widget_disable_end(ctx);
     }
 }
 
@@ -2841,14 +2842,18 @@ static void frontend_draw_config_dialog(frontend *ui, int width, int height)
             }
 
             nk_layout_row_dynamic(ctx, 24.0f, 3);
-            if (nk_button_label(ctx, "Save INI now") && frontend_config_validate(dialog)) {
+            if (dialog->edited.no_save_ini) {
+                nk_widget_disable_begin(ctx);
+            }
+            if (nk_button_label(ctx, "Save INI now") &&
+                !dialog->edited.no_save_ini &&
+                frontend_config_validate(dialog)) {
                 bool roms_changed = frontend_config_roms_changed(&dialog->original, &dialog->edited);
                 bool machine_changed = frontend_config_machine_changed(
                     &dialog->original, &dialog->edited);
                 frontend_config_apply_result result = {
                     .accepted = true,
-                    .needs_reboot = frontend_config_standard_changed(&dialog->original, &dialog->edited) ||
-                        roms_changed,
+                    .needs_reboot = roms_changed,
                     .machine_changed = machine_changed,
                     .symbols_changed = frontend_config_symbols_changed(&dialog->original, &dialog->edited),
                     .roms_changed = roms_changed,
@@ -2859,14 +2864,16 @@ static void frontend_draw_config_dialog(frontend *ui, int width, int height)
                     dialog->error[0] = '\0';
                 }
             }
+            if (dialog->edited.no_save_ini) {
+                nk_widget_disable_end(ctx);
+            }
             if (nk_button_label(ctx, "OK") && frontend_config_validate(dialog)) {
                 bool roms_changed = frontend_config_roms_changed(&dialog->original, &dialog->edited);
                 bool machine_changed = frontend_config_machine_changed(
                     &dialog->original, &dialog->edited);
                 frontend_config_apply_result result = {
                     .accepted = true,
-                    .needs_reboot = frontend_config_standard_changed(&dialog->original, &dialog->edited) ||
-                        roms_changed,
+                    .needs_reboot = roms_changed,
                     .machine_changed = machine_changed,
                     .symbols_changed = frontend_config_symbols_changed(&dialog->original, &dialog->edited),
                     .roms_changed = roms_changed,
@@ -6567,6 +6574,20 @@ static float frontend_memview_char_width_ops(void *ctx)
     return frontend_memory_char_width((frontend *)ctx);
 }
 
+/* ROM view still accepts edits below $C000. The footer names the range that does not. */
+static const char *frontend_memview_edit_status(
+    void *ctx, const memory_source *src, bool editable)
+{
+    (void)ctx;
+    if (!editable || src == NULL || src->token == NULL) {
+        return NULL;
+    }
+    if (strcmp(src->token, "rom") == 0) {
+        return "ROM $C100+";
+    }
+    return NULL;
+}
+
 static bool frontend_memview_any_dialog(void *ctx)
 {
     return frontend_any_dialog_open((frontend *)ctx);
@@ -6740,6 +6761,7 @@ static void frontend_draw_memory(frontend *ui, struct nk_rect bounds, const fron
     ops.set_active_view = frontend_memview_set_active;
     ops.open_context_menu = frontend_memview_open_context;
     ops.draw_context_menu = frontend_memview_draw_context;
+    ops.edit_status = frontend_memview_edit_status;
     memview_pane_draw(
         ui->ctx,
         bounds,
@@ -7089,7 +7111,7 @@ static void frontend_draw_misc_debugger(frontend *ui, const frontend_debug_state
         snprintf(
             status,
             sizeof(status),
-            "Step - CPU: %llu  Machine: %llu",
+            "Total - CPU: %llu  Machine: %llu",
             (unsigned long long)(debug_state != NULL
                 ? debug_state->cpu.cycles - debug_state->step_cpu_cycle_start
                 : 0),

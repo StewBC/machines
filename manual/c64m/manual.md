@@ -1503,7 +1503,7 @@ from:
 
 `-I` entries are applied first; `.search` appends after them. Duplicate resolved
 directories are ignored. `.search` only affects `.include` / `.incbin` that appear
-**after** it. Empty or missing search directories produce a warning.
+**after** it. An empty or missing search directory fails the assemble.
 
 ```
 .search "../shared"

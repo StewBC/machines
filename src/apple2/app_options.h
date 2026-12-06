@@ -73,7 +73,6 @@ typedef struct app_options {
     char *breakpoint;
     char *turbo_multipliers;
     char *symbol_files;
-    char *video_standard;
     /* Host monitor: colour artefact decoder vs discrete-bit mono phosphor. */
     bool colour_display;
     app_mono_mode mono_mode;
@@ -97,12 +96,6 @@ typedef struct app_options {
     char *sna_path;
     /* Remembered file-browser folders, indexed by frontend_browse_slot. */
     char *browse_dirs[APP_BROWSE_DIR_COUNT];
-    /* When true, runtime emits a 440 Hz square wave via the audio path to
-       verify that samples reach the host audio device. */
-    bool audio_smoke;
-    char *audio_record_path;
-    float audio_record_start_seconds;
-    float audio_record_duration_seconds;
     /* When true, automatically run after a binary/BASIC load where supported. */
     bool autorun;
     /* When true, draw shared disk activity LEDs in the UI window corner. */

@@ -572,7 +572,7 @@ static void dot_search(ASSEMBLER *as) {
     }
 
     if(path[0] == '\0') {
-        asm_err(as, ASM_ERR_DEFINE, "Warning: .search path is empty");
+        asm_err(as, ASM_ERR_DEFINE, ".search path is empty");
         free(path);
         return;
     }
@@ -585,13 +585,13 @@ static void dot_search(ASSEMBLER *as) {
     char *resolved = file_resolve_against_current(as, path);
     free(path);
     if(!resolved) {
-        asm_err(as, ASM_ERR_DEFINE, "Warning: unable to resolve .search path");
+        asm_err(as, ASM_ERR_DEFINE, "unable to resolve .search path");
         return;
     }
 
     if(!file_path_is_directory(resolved)) {
         asm_err(as, ASM_ERR_DEFINE,
-                "Warning: .search directory does not exist: %s", resolved);
+                ".search directory does not exist: %s", resolved);
         free(resolved);
         return;
     }

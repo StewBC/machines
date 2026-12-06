@@ -757,6 +757,9 @@ static void leave_forensics_mode(
     platform_window_set_minimum_size(window, min_w, min_h);
     if (resume) {
         (void)runtime_client_run(client);
+    } else if (force_debugger) {
+        /* Land and F9 open the debugger paused, even if Forensics had been running. */
+        (void)runtime_client_pause(client);
     }
 }
 

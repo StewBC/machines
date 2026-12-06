@@ -1029,19 +1029,19 @@ int assembler_add_search_dir(ASSEMBLER *as, const char *dir) {
         return ASM_ERR;
     }
     if(dir[0] == '\0') {
-        asm_err(as, ASM_ERR_DEFINE, "Warning: search path is empty");
+        asm_err(as, ASM_ERR_DEFINE, "search path is empty");
         return ASM_ERR;
     }
 
     /* No file on the stack yet: resolve relative paths against the process cwd. */
     char *resolved = file_resolve_against_current(as, dir);
     if(!resolved) {
-        asm_err(as, ASM_ERR_DEFINE, "Warning: unable to resolve search path: %s", dir);
+        asm_err(as, ASM_ERR_DEFINE, "unable to resolve search path: %s", dir);
         return ASM_ERR;
     }
     if(!file_path_is_directory(resolved)) {
         asm_err(as, ASM_ERR_DEFINE,
-                "Warning: search directory does not exist: %s", resolved);
+                "search directory does not exist: %s", resolved);
         free(resolved);
         return ASM_ERR;
     }

@@ -4028,6 +4028,9 @@ static void leave_forensics_mode(
     platform_window_set_minimum_size(window, min_w, min_h);
     if (resume) {
         send_run_command(client);
+    } else if (force_debugger) {
+        /* Land and F9 open the debugger paused, even if Forensics had been running. */
+        send_pause_command(client);
     }
 }
 

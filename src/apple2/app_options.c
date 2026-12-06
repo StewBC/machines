@@ -24,7 +24,6 @@
 #endif
 
 #define A2M_DEFAULT_INI "a2m.ini"
-#define A2M_DEFAULT_VIDEO_STANDARD "NTSC"
 #define A2M_DEFAULT_KEYBOARD_JOYSTICK_LAYOUT "numpad"
 #define A2M_DEFAULT_SCROLL_WHEEL_LINES 3
 #define A2M_DEFAULT_CRT_SCANLINE_STRENGTH 35
@@ -1745,10 +1744,6 @@ static void apply_config(app_options *options, config *cfg)
     if (value != NULL) {
         replace_string(&options->symbol_files, value);
     }
-    value = config_get(cfg, "Video", "standard");
-    if (value != NULL) {
-        replace_string(&options->video_standard, value);
-    }
     options->true_aspect = config_get_bool(
         cfg, "Video", "true_aspect", options->true_aspect);
     if (config_get(cfg, "Video", "colour") != NULL) {
@@ -2169,19 +2164,6 @@ bool app_options_apply_video_display_arg(app_options *options, const char *value
     return false;
 }
 
-static bool apply_video_standard_arg(app_options *options, const char *value)
-{
-    if (value == NULL) {
-        return true;
-    }
-    if (strcmp(value, "PAL") == 0 || strcmp(value, "NTSC") == 0) {
-        return replace_string(&options->video_standard, value);
-    }
-
-    fprintf(stderr, "invalid video standard `%s`; expected PAL or NTSC\n", value);
-    return false;
-}
-
 static bool preparse_ini_options(app_options *options, int argc, char **argv, bool *ini_explicit)
 {
     int i;
@@ -2236,7 +2218,6 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
     int no_save_ini = 0;
     int remember = 0;
     int save_ini = 0;
-    int audio_smoke = 0;
     int control_port = 0;
     int headless = 0;
     int mb_slot = -1;
@@ -2245,7 +2226,6 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
     const char *breakpoint = NULL;
     const char *ini_path = NULL;
     const char *sna_path = NULL;
-    const char *audio_record_path = NULL;
     const char *turbo = NULL;
     const char *model_s = NULL;
     const char *symbols_s = NULL;
@@ -2267,8 +2247,6 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
     const char *log_level_s = NULL;
     const char *printer_dir = NULL;
     const char *printer_format = NULL;
-    float audio_record_start = 0.0f;
-    float audio_record_duration = 0.0f;
     int show_version = 0;
     struct argparse argparse;
     const char *const usages[] = {
@@ -2342,14 +2320,6 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
 
         OPT_STRING('t', "turbo", &turbo,
                    "turbo ladder CSV: MHz and/or max (e.g. 1,max or 1,4,8,max)", NULL, 0, 0),
-        OPT_BOOLEAN('A', "audio-smoke", &audio_smoke,
-                    "emit 440 Hz tone to verify audio path", NULL, 0, OPT_NONEG),
-        OPT_STRING('\0', "audio-record", &audio_record_path,
-                   "record runtime mono audio to WAV", NULL, 0, 0),
-        OPT_FLOAT('\0', "audio-record-start", &audio_record_start,
-                  "recording start time in seconds", NULL, 0, 0),
-        OPT_FLOAT('\0', "audio-record-duration", &audio_record_duration,
-                  "recording duration in seconds", NULL, 0, 0),
         OPT_END(),
     };
 
@@ -2497,18 +2467,6 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
         options->no_save_ini = true;
         options->save_ini = false;
     }
-    if (audio_smoke) {
-        options->audio_smoke = true;
-    }
-    if (audio_record_path != NULL) {
-        replace_string(&options->audio_record_path, audio_record_path);
-    }
-    if (audio_record_start > 0.0f) {
-        options->audio_record_start_seconds = audio_record_start;
-    }
-    if (audio_record_duration > 0.0f) {
-        options->audio_record_duration_seconds = audio_record_duration;
-    }
     if (control_port < 0 || control_port > 65535) {
         fprintf(stderr, "invalid control port `%d`; expected 0..65535\n", control_port);
         return false;
@@ -2595,7 +2553,6 @@ void app_options_init(app_options *options)
     options->log_level = HOST_LOG_LEVEL_WARN;
     options->scroll_wheel_lines = A2M_DEFAULT_SCROLL_WHEEL_LINES;
     options->original_del = false;
-    replace_string(&options->video_standard, A2M_DEFAULT_VIDEO_STANDARD);
     options->colour_display = true;
     options->mono_mode = APP_MONO_WHITE;
     options->crt_scanline_strength = A2M_DEFAULT_CRT_SCANLINE_STRENGTH;
@@ -2695,9 +2652,6 @@ bool app_options_copy(app_options *dest, const app_options *src)
     dest->crt_scanline_strength = src->crt_scanline_strength;
     dest->crt_curvature = src->crt_curvature;
     dest->crt_curvature_amount = src->crt_curvature_amount;
-    dest->audio_smoke = src->audio_smoke;
-    dest->audio_record_start_seconds = src->audio_record_start_seconds;
-    dest->audio_record_duration_seconds = src->audio_record_duration_seconds;
     dest->scroll_wheel_lines = src->scroll_wheel_lines;
     dest->original_del = src->original_del;
     dest->window_width = src->window_width;
@@ -2733,10 +2687,8 @@ bool app_options_copy(app_options *dest, const app_options *src)
         !replace_string(&dest->breakpoint, src->breakpoint) ||
         !replace_string(&dest->turbo_multipliers, src->turbo_multipliers) ||
         !replace_string(&dest->symbol_files, src->symbol_files) ||
-        !replace_string(&dest->video_standard, src->video_standard) ||
         !replace_string(&dest->basic_path, src->basic_path) ||
         !replace_string(&dest->sna_path, src->sna_path) ||
-        !replace_string(&dest->audio_record_path, src->audio_record_path) ||
         !replace_string(&dest->assembler_file, src->assembler_file) ||
         !replace_string(&dest->assembler_address, src->assembler_address) ||
         !replace_string(&dest->assembler_run_address, src->assembler_run_address) ||
@@ -2910,9 +2862,7 @@ bool app_options_save_shutdown(const app_options *options)
         return false;
     }
 
-    if (options->video_standard != NULL) {
-        config_set(cfg, "Video", "standard", options->video_standard);
-    }
+    config_remove_prefix(cfg, "Video", "standard");
     config_set_bool(cfg, "Video", "true_aspect", options->true_aspect);
     config_set_bool(cfg, "Video", "colour", options->colour_display);
     config_set(cfg, "Video", "mono_mode", app_mono_mode_name(options->mono_mode));
@@ -3145,11 +3095,9 @@ void app_options_destroy(app_options *options)
     free(options->breakpoint);
     free(options->turbo_multipliers);
     free(options->symbol_files);
-    free(options->video_standard);
     free(options->keyboard_joystick_layout);
     free(options->basic_path);
     free(options->sna_path);
-    free(options->audio_record_path);
     free(options->assembler_file);
     free(options->assembler_address);
     free(options->assembler_run_address);
