@@ -1,7 +1,6 @@
 #include "apple2.h"
 #include "diskii_rom.h"
 #include "host_log.h"
-#include "host_page_writer.h"
 #include "mboard.h"
 #include "rom_data.h"
 #include "smartport_rom.h"
@@ -59,11 +58,6 @@ static void apple2_imagewriter_begin_session(apple2_t *m)
     }
     if (m->printer_output_dir[0] != '\0') {
         imagewriter_set_output_dir(&m->imagewriter, m->printer_output_dir);
-        if (!host_page_writer_ensure_dir(m->printer_output_dir)) {
-            log_error(
-                "printer: ensure_dir failed for %s",
-                m->printer_output_dir);
-        }
     }
 }
 
@@ -693,11 +687,6 @@ void apple2_set_printer_output_dir(apple2_t *m, const char *dir)
         strncpy(tmp, dir, sizeof(tmp) - 1u);
         tmp[sizeof(tmp) - 1u] = '\0';
         memcpy(m->printer_output_dir, tmp, sizeof(m->printer_output_dir));
-        if (!host_page_writer_ensure_dir(m->printer_output_dir)) {
-            log_error(
-                "printer: ensure_dir failed for %s",
-                m->printer_output_dir);
-        }
     }
     if (m->imagewriter_live) {
         imagewriter_set_output_dir(

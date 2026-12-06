@@ -2,7 +2,6 @@
 
 #include "c64_printer.h"
 #include "host_log.h"
-#include "host_page_writer.h"
 #include "runtime_internal.h"
 
 bool runtime_printer_set_enabled(
@@ -28,12 +27,6 @@ bool runtime_printer_set_enabled(
     if (output_dir == NULL || output_dir[0] == '\0') {
         log_error("printer: enable refused (empty output_dir)");
         runtime_publish_error(rt, "Printer enable refused: empty output directory");
-        return false;
-    }
-
-    if (!host_page_writer_ensure_dir(output_dir)) {
-        log_error("printer: enable refused (cannot create %s)", output_dir);
-        runtime_publish_error(rt, "Printer enable refused: cannot create output directory");
         return false;
     }
 

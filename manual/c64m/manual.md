@@ -208,9 +208,10 @@ c64m can soft-attach an MPS-803-class virtual printer as IEC **device 4** (defau
 or **device 5**. Guest output arrives through KERNAL channel traps (`OPEN 4,4` or
 `OPEN 4,5` / `PRINT#` / `CLOSE`, and Print Shop's MPS path when the printer is at
 device 4). Pages are written as host BMP files under the configured output directory
-(default `prints`). Each flushed page is named `YYYYMMDD-HHMMSSXX.bmp` (local time;
-`XX` is a two-digit counter that increments when more than one page is written in
-the same second).
+(default `prints`). c64m creates that directory when it writes the first page file,
+not when the printer is enabled and not at startup. Each flushed page is named
+`YYYYMMDD-HHMMSSXX.bmp` (local time; `XX` is a two-digit counter that increments
+when more than one page is written in the same second).
 
 Enable with `--printer`, INI `[printer] enabled=true`, or the green/red power LED on
 the **Misc -> Machine** printer row (see **Emulator Controls**). Choose the IEC

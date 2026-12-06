@@ -57,7 +57,8 @@ one.
 Configure **Super Serial**). Installing an SSC always sinks ACIA TX into the
 ImageWriter II mono rasterizer; there is no `[printer] enabled=` and no Misc
 soft-power toggle. Host pages go to `[printer] output_dir` (default `prints`,
-`bmp` only). `apple2_attach_ssc` **fails** if the target slot already holds a
+`bmp` only). That directory is created on the first flushed page.
+`apple2_attach_ssc` **fails** if the target slot already holds a
 different card type — Configure Apply and snapshot `SLOT` restore must detach
 first, then attach. Force flush: Misc → Machine `[n]` or control
 `printer-flush` (A2M/16).

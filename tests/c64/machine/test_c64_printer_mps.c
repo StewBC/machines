@@ -151,6 +151,17 @@ static uint8_t pixel_at(const c64_printer *p, int x, int y)
     return p->raster[idx];
 }
 
+static bool dir_exists(const char *path)
+{
+    host_dir *d = host_dir_open(path);
+
+    if (d == NULL) {
+        return false;
+    }
+    host_dir_close(d);
+    return true;
+}
+
 static bool file_exists(const char *path)
 {
     FILE *fp = fopen(path, "rb");
@@ -609,6 +620,38 @@ static void test_glyph_ink_and_disabled_noop(void)
     (void)test_rmdir("printer_mps_tmp_glyph");
 }
 
+/* Enable and a blank flush must not mkdir. The first real page does. */
+static void test_output_dir_created_on_flush_only(void)
+{
+    c64_printer p;
+    const char *dir = "printer_mps_tmp_lazy";
+
+    (void)test_rmdir(dir);
+    expect_false("pretest absent", dir_exists(dir));
+
+    c64_printer_init(&p);
+    expect_true("raster allocated", p.raster != NULL);
+    c64_printer_set_output_dir(&p, dir);
+    c64_printer_set_format_bmp(&p);
+    c64_printer_set_enabled(&p, true);
+    expect_false("enable must not mkdir", dir_exists(dir));
+
+    c64_printer_force_flush(&p);
+    expect_false("blank flush must not mkdir", dir_exists(dir));
+    expect_eq_u32("blank wrote nothing", 0u, c64_printer_pages_flushed(&p));
+
+    c64_printer_putc(&p, (uint8_t)'A');
+    expect_false("glyph must not mkdir", dir_exists(dir));
+    c64_printer_force_flush(&p);
+    expect_true("flush must mkdir", dir_exists(dir));
+    expect_eq_u32("flush wrote page", 1u, c64_printer_pages_flushed(&p));
+    expect_eq_int("one page file", 1, count_print_pages(dir));
+
+    cleanup_print_pages(dir);
+    teardown_printer(&p);
+    (void)test_rmdir(dir);
+}
+
 static void test_enhance_and_reverse(void)
 {
     c64_printer p;
@@ -649,6 +692,7 @@ int main(void)
     test_force_flush_dirty_and_blank();
     test_same_second_name_counter();
     test_glyph_ink_and_disabled_noop();
+    test_output_dir_created_on_flush_only();
     test_enhance_and_reverse();
     printf("ok\n");
     return 0;

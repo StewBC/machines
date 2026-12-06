@@ -173,7 +173,8 @@ Install the card from **Configure -> Machine** (slot combo **Super Serial**),
 a second slot clears the first. Default layout has no SSC. `--ssc 0` removes it.
 
 Pages are written as host BMP files under the configured output directory (default
-`prints`). Each flushed page is named `YYYYMMDD-HHMMSSXX.bmp` (local time; `XX` is a
+`prints`). a2m creates that directory when it writes the first page file, not at
+startup. Each flushed page is named `YYYYMMDD-HHMMSSXX.bmp` (local time; `XX` is a
 two-digit counter that increments when more than one page is written in the same
 second). Choose the directory with `--printer-dir`, `[printer] output_dir`, or
 Configure **Paths -> printer**. Format is **`bmp` only** in v1 (colour ImageWriter

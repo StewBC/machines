@@ -5206,7 +5206,7 @@ int runtime_thread_main(void *userdata)
     apple2_set_model(
         &rt->machine,
         rt->config.apple_model == 1 ? APPLE2_MODEL_II_PLUS : APPLE2_MODEL_IIE_ENHANCED);
-    /* Dir before slot attach so SSC install can ensure_dir immediately. */
+    /* Dir before slot attach so an SSC session copies it. Created on first flush. */
     if (rt->config.printer_output_dir != NULL &&
         rt->config.printer_output_dir[0] != '\0') {
         (void)runtime_printer_configure(rt, rt->config.printer_output_dir);

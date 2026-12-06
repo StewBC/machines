@@ -875,6 +875,17 @@ static void cleanup_print_pages(const char *dir)
     host_dir_close(d);
 }
 
+static bool dir_exists(const char *path)
+{
+    host_dir *d = host_dir_open(path);
+
+    if (d == NULL) {
+        return false;
+    }
+    host_dir_close(d);
+    return true;
+}
+
 static void ssc_tx_byte(apple2_t *m, uint8_t slot, uint8_t ch)
 {
     uint16_t tdr = (uint16_t)(0xC080 + slot * 0x10 + 0x08);
@@ -1038,6 +1049,53 @@ static void test_ssc_set_printer_dir_self_alias(void)
     (void)test_rmdir(dir);
 }
 
+/* Configuring or installing the SSC must not mkdir. The first real page does. */
+static void test_ssc_output_dir_created_on_flush_only(void)
+{
+    apple2_t m;
+    const char *dir = "ssc_iw_tmp_lazy";
+
+    (void)test_rmdir(dir);
+    if (dir_exists(dir)) {
+        fail("ssc lazy pretest dir exists");
+    }
+
+    if (!apple2_init(&m)) {
+        fail("ssc lazy init");
+    }
+    apple2_set_printer_output_dir(&m, dir);
+    if (dir_exists(dir)) {
+        fail("ssc lazy configure must not mkdir");
+    }
+    if (!apple2_attach_ssc(&m, 2)) {
+        fail("ssc lazy attach");
+    }
+    if (dir_exists(dir)) {
+        fail("ssc lazy attach must not mkdir");
+    }
+    apple2_imagewriter_force_flush(&m);
+    if (dir_exists(dir)) {
+        fail("ssc lazy blank flush must not mkdir");
+    }
+
+    ssc_tx_byte(&m, 2, (uint8_t)'A');
+    if (dir_exists(dir)) {
+        fail("ssc lazy TX must not mkdir");
+    }
+    ssc_tx_byte(&m, 2, 0x0C);
+    if (!dir_exists(dir)) {
+        fail("ssc lazy flush must mkdir");
+    }
+    if (count_print_pages(dir) != 1) {
+        fail("ssc lazy flush wrote page");
+    }
+
+    apple2_detach_slot_card(&m, 2);
+    apple2_shutdown(&m);
+    cleanup_print_pages(dir);
+    (void)test_rmdir(dir);
+}
+
 int main(void)
 {
     test_mockingboard_attach();
@@ -1058,6 +1116,7 @@ int main(void)
     test_ssc_replay_sealed_skips_host_write();
     test_ssc_apply_pre_flush_before_cold_reset();
     test_ssc_set_printer_dir_self_alias();
+    test_ssc_output_dir_created_on_flush_only();
     printf("ok\n");
     return 0;
 }

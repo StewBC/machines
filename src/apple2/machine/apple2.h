@@ -306,7 +306,7 @@ bool apple2_attach_mockingboard(apple2_t *m, int slot);
 /* Super Serial Card (one total; same-slot foreign type fails). */
 bool apple2_attach_ssc(apple2_t *m, int slot);
 void apple2_detach_slot_card(apple2_t *m, int slot);
-/* Preferred ImageWriter output dir (ensure_dir on attach / configure). */
+/* Preferred ImageWriter output dir. Created on the first host page write. */
 void apple2_set_printer_output_dir(apple2_t *m, const char *dir);
 /* Force-flush dirty IW page; no-op if no SSC / !dirty / replay_sealed. */
 void apple2_imagewriter_force_flush(apple2_t *m);
