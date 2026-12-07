@@ -3510,6 +3510,8 @@ geometry is one click away in either mode.
 
 ## Versions
 
+Version 3.3, 6 December 2026.
+
 Version 3.2, 11 November 2026.
 
 Version 1.0, 15 July 2026. Around 120 hours into the project.
