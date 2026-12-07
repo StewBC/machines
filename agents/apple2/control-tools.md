@@ -123,7 +123,7 @@ Aliases for `kind=`: `disk` → diskii; `sp` / `hd` → smartport.
 - Addresses: prefix hex with `$` (`mem()` does this). `get-memory` length is **decimal**.
 - **Events:** `0 event state-changed …` may arrive at any time; do not treat as the next reply for id N. Prefer `Ctl` (`drain_events` / `events` list).
 - History FIND/NEXT cursors are **per session**; a step/poke/reset from any asker invalidates all cursors (`CURSOR_STALE` → re-FIND).
-- `history-find` grammar lives in `src/runtime/runtime_history_query_parse.*` (not a private control-only parse). Autocomplete / docs must use `runtime_history_find_option_keys()` / `_access_names()`.
+- `history-find` grammar is shared with c64m in `src/shell/runtime/runtime_history_query_parse.*` (not a private a2m parse). `access=execute` and `access=fetch` select instruction records. Autocomplete / docs must use `runtime_history_find_option_keys()` / `_access_names()`. A change to that parser is not finished until `a2m.runtime_history_query_parse` passes and the protocol manifest check in [`../README.md`](../README.md) passes.
 - While `mode=inspector`, `get-memory`/`get-cpu` return THEN; `set-memory`/`set-reg`/mount/reset fail with `read-only-inspector`. Socket `run` / `step-*` are sealed execute clamped to live. `leave-inspector` restores live NOW and does **not** auto-resume.
 - Control memory-mode enum order is remapped in dispatch; do not assume it matches `runtime_memory_mode`.
 

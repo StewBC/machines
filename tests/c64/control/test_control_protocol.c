@@ -687,30 +687,28 @@ static void test_parse_history_commands(void)
     char long_pattern[256];
     size_t used = 0u;
     unsigned i;
-    /* data-read/data-write match read/write aggregates (shared parser). */
+    /* data-read/data-write match read/write aggregates (shared parser).
+       execute/fetch select instruction records (bit 9). */
     static const struct {
         const char *name;
         uint16_t mask;
-        int clears_access; /* execute/fetch: has_access cleared */
     } access_names[] = {
         { "data-read",
-          (1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 6) | (1u << 8),
-          0 },
-        { "data-write", (1u << 1) | (1u << 5) | (1u << 7), 0 },
-        { "opcode", 1u << 2, 0 },
-        { "operand", 1u << 3, 0 },
-        { "dummy-read", 1u << 4, 0 },
-        { "rmw-dummy-write", 1u << 5, 0 },
-        { "stack-read", 1u << 6, 0 },
-        { "stack-write", 1u << 7, 0 },
-        { "vector-read", 1u << 8, 0 },
-        { "execute", 0u, 1 },
-        { "fetch", 0u, 1 },
+          (1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 6) | (1u << 8) },
+        { "data-write", (1u << 1) | (1u << 5) | (1u << 7) },
+        { "opcode", 1u << 2 },
+        { "operand", 1u << 3 },
+        { "dummy-read", 1u << 4 },
+        { "rmw-dummy-write", 1u << 5 },
+        { "stack-read", 1u << 6 },
+        { "stack-write", 1u << 7 },
+        { "vector-read", 1u << 8 },
+        { "execute", 1u << 9 },
+        { "fetch", 1u << 9 },
         { "read",
-          (1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 6) | (1u << 8),
-          0 },
-        { "write", (1u << 1) | (1u << 5) | (1u << 7), 0 },
-        { "data", (1u << 0) | (1u << 1), 0 },
+          (1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 6) | (1u << 8) },
+        { "write", (1u << 1) | (1u << 5) | (1u << 7) },
+        { "data", (1u << 0) | (1u << 1) },
     };
 
     expect_true(
@@ -792,19 +790,13 @@ static void test_parse_history_commands(void)
         expect_true(
             "history canonical/alias access",
             control_protocol_parse_request(line, &request, &error));
-        if (access_names[i].clears_access) {
-            expect_false(
-                "history execute/fetch clears access",
-                request.args.history_query_has_access);
-        } else {
-            expect_true(
-                "history access flag",
-                request.args.history_query_has_access);
-            expect_u32(
-                "history canonical/alias mask",
-                access_names[i].mask,
-                request.args.history_access_mask);
-        }
+        expect_true(
+            "history access flag",
+            request.args.history_query_has_access);
+        expect_u32(
+            "history canonical/alias mask",
+            access_names[i].mask,
+            request.args.history_access_mask);
     }
 
     expect_true(

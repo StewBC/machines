@@ -21,6 +21,11 @@ C64 leftover: [`../c64/runtime-control.md`](../c64/runtime-control.md).
 Tests: `tests/shell/runtime/`. Leftover `runtime_breakpoint_ini.c` stays
 leftover (mapping / swap / save-ini).
 
+A change to `runtime_history_query_parse.c` or
+`runtime_breakpoint_condition.c` is not finished until the protocol
+manifest check in [`../README.md`](../README.md) passes. ctest does not
+run it.
+
 ## Product shape
 
 - FIND / NEXT / READ require an explicitly paused runtime.

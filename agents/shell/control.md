@@ -46,8 +46,10 @@ local stdio MCP adapter; it does not replace the wire or link Python into either
 emulator. See [`../../mcp/README.md`](../../mcp/README.md) for setup and bounded
 typed tools. One adapter owns one control connection. During parallel agent
 work, designate one agent to own emulator interaction; other agents analyze
-captured results. Protocol changes must update the adapter manifests, serializers,
-delivery classifications and behavioral tests together.
+captured results. A change to verb tables, parsers, or delivery is not
+finished until the adapter tests and descriptions match, and the protocol
+manifest check in [`../README.md`](../README.md) passes. ctest does not
+run it. Do not add a GitHub Actions workflow to run it.
 
 Current adapter v0.2 adds typed VIC-ring queries, immutable bulk memory/writer-PC
 snapshots, shared-source disassembly and streamed retained-history export. Native

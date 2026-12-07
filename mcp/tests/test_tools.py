@@ -54,6 +54,8 @@ def test_breakpoint_complete_definition():
 def test_history_query_and_counters():
     cmd=call('c64','history_find',pc={'first':32768,'last':32769},cycle={'first':'9007199254740993','last':'9007199254740994'},value='?F',opcodes=['A9','??'],**{'from':{'kind':'id','id':'17'}})
     assert cmd.args=='pc=$8000-$8001 from=17 cycle=9007199254740993-9007199254740994 value=$?F opcodes=A9,?? limit=32'
+    assert call('apple2','history_find',access='execute').args=='access=execute limit=32'
+    assert call('c64','history_find',access='fetch').args=='access=fetch limit=32'
     assert cmd.deadline==11
     with pytest.raises(ValueError): call('c64','history_read',id=str(2**64))
     with pytest.raises(ValueError): call('c64','history_find',pc={'first':2,'last':1})

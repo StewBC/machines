@@ -10,7 +10,10 @@ ctest --test-dir build -L a2m --output-on-failure
 ```
 
 Expect **95** green. CTest names are `a2m.<name>`. Root `project(machines)`
-is the gate; do not configure `-S src/apple2`.
+is the gate; do not configure `-S src/apple2`. ctest does not check the MCP
+adapter. If the change touches control, history FIND parsing, or breakpoint
+conditions, the protocol manifest check in [`../README.md`](../README.md)
+has to pass before you finish.
 
 ## Registered tests
 

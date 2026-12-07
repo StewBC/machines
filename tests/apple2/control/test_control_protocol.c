@@ -1,5 +1,6 @@
 #include "control_breakpoint.h"
 #include "control_protocol.h"
+#include "runtime_history_query_parse.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -217,6 +218,66 @@ int main(void)
     expect_true(
         "history-find text",
         strstr(request.args.history.find_text, "address=$C000") != NULL);
+    {
+        runtime_history_query query;
+        runtime_history_from_kind from_kind = RUNTIME_HISTORY_FROM_DEFAULT;
+        uint64_t from_id = 0;
+        uint16_t limit = 0;
+        expect_true(
+            "history-find parse",
+            runtime_history_parse_find_options(
+                request.args.history.find_text,
+                &query,
+                &from_kind,
+                &from_id,
+                &limit));
+        expect_true("history-find write access", query.has_access);
+        expect_u32(
+            "history-find write mask",
+            (1u << 1) | (1u << 5) | (1u << 7),
+            query.access_mask);
+        expect_u32("history-find limit", 16u, limit);
+    }
+    expect_true(
+        "history-find execute",
+        control_protocol_parse_request(
+            "26 history-find access=execute", &request, &error));
+    {
+        runtime_history_query query;
+        runtime_history_from_kind from_kind = RUNTIME_HISTORY_FROM_DEFAULT;
+        uint64_t from_id = 0;
+        uint16_t limit = 0;
+        expect_true(
+            "history-find execute parse",
+            runtime_history_parse_find_options(
+                request.args.history.find_text,
+                &query,
+                &from_kind,
+                &from_id,
+                &limit));
+        expect_true("history-find execute access", query.has_access);
+        expect_u32("history-find execute mask", 1u << 9, query.access_mask);
+    }
+    expect_true(
+        "history-find fetch",
+        control_protocol_parse_request(
+            "26 history-find access=fetch", &request, &error));
+    {
+        runtime_history_query query;
+        runtime_history_from_kind from_kind = RUNTIME_HISTORY_FROM_DEFAULT;
+        uint64_t from_id = 0;
+        uint16_t limit = 0;
+        expect_true(
+            "history-find fetch parse",
+            runtime_history_parse_find_options(
+                request.args.history.find_text,
+                &query,
+                &from_kind,
+                &from_id,
+                &limit));
+        expect_true("history-find fetch access", query.has_access);
+        expect_u32("history-find fetch mask", 1u << 9, query.access_mask);
+    }
 
     expect_true(
         "history-read",

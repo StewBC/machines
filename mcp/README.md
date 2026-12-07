@@ -257,9 +257,8 @@ mcp/.venv/bin/python -m pytest mcp/tests
 MACHINES_MCP_LIVE=1 mcp/.venv/bin/python -m pytest mcp/tests/integration
 ```
 
-The adapter CI matrix is configured for macOS, Linux and Windows; hosted runs
-have not yet been verified. Live
-integration requires built emulators and ROMs; test reports distinguish skipped
+Run the manifest check locally. Do not add a GitHub Actions workflow for it.
+Live integration requires built emulators and ROMs; test reports distinguish skipped
 integration prerequisites from completed verification. See `VALIDATION.md` for
 actual host, SDK, client and test results, including outstanding desktop/manual
 acceptance. A passing SDK client test alone is not proof of Codex compatibility.

@@ -127,4 +127,6 @@ ctest --test-dir build -L c64m --output-on-failure
 
 Expect **78 pass + 10 SKIP** (CTest 77 without leftover gitignored `assets/`)
 **+ `c64m.history_control_integration` fails**. Do not "fix" that fail. Details in
-`testing.md`.
+`testing.md`. ctest does not check the MCP adapter. If the change touches
+control, history FIND parsing, or breakpoint conditions, the protocol
+manifest check in [`../README.md`](../README.md) has to pass before you finish.

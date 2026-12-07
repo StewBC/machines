@@ -13,7 +13,10 @@ ctest --test-dir build -L c64m --output-on-failure
 Root `project(machines)` registers 89 c64m tests (`c64m.<name>`): **78 pass +
 10 SKIP** (CTest 77 without leftover gitignored `assets/`) **+
 `c64m.history_control_integration` fails**. Do not "fix" that fail. Count drifts
-as targets land. Do not configure `-S src/c64`.
+as targets land. Do not configure `-S src/c64`. ctest does not check the MCP
+adapter. If the change touches control, history FIND parsing, or breakpoint
+conditions, the protocol manifest check in [`../README.md`](../README.md)
+has to pass before you finish.
 
 ### Asset SKIP, not fail
 

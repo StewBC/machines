@@ -198,6 +198,26 @@ gitignored `assets/`) **+ `c64m.history_control_integration` fails**.
 Do not "fix" that fail. Hello shows A2M/16. Help overlay still builds from
 each manual.
 
+ctest does not check the MCP adapter. Run the protocol manifest check in
+the same change, before you finish, if you edit any of these:
+
+- `src/shell/runtime/runtime_history_query_parse.c`
+- `src/shell/runtime/runtime_breakpoint_condition.c`
+- `src/apple2/control/` or `src/c64/control/`
+- history-find or control dispatch in `src/apple2/runtime/runtime_thread.c`,
+  `src/c64/runtime/runtime_thread.c`, or `src/c64/main.c`
+- `mcp/src/machines_mcp/schemas/protocol_manifest.py`
+
+```bash
+mcp/.venv/bin/python mcp/tools/check_protocol_manifest.py
+```
+
+Create that venv with the install steps in `mcp/README.md` when the
+interpreter is missing. If the command reports a changed source hash, read
+that diff and update the adapter tests and descriptions in this change.
+Update the stored hash only after that. Do not finish while the command
+fails. Do not add a GitHub Actions workflow to run it.
+
 ## Design docs
 
 Merge Stages 0–11 are done. Speculative and program-of-work writeups live under
