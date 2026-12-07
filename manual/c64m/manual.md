@@ -28,18 +28,19 @@ Useful flags:
 |------------------------|-----------------------------------------------------|
 | `--help` / `-h`        | Show command-line help                              |
 | `--version` / `-V`     | Print version and exit                              |
-| `--inifile <file>`     | Load a specific INI file at startup                 |
+| `--inifile <file>` / `-i` | Load a specific INI file at startup              |
 | `--noini` / `-n`       | Skip INI file loading entirely                      |
 | `--nosaveini`          | Disable INI save on quit, regardless of other flags |
 | `--saveini` / `-v`     | Save INI on quit (one-time override)                |
 | `--remember` / `-r`    | Force save-on-quit into the INI file                |
+| `--defaults` / `-f`    | Start from built-in defaults, skip the INI file, and skip ROM discovery |
 | `--log-level <level>`  | Host log policy: `all`, `warn` (default), `error`, or `none` |
 | `--control-port N`     | Listen on localhost TCP for C64M/10 remote control (`0`=off) |
 | `--headless`           | No window; requires `--control-port`                |
-| `--disk <drive>=<image[,image...]>` | Mount a D64/G64 image at startup, e.g. `--disk 8=game.d64`; comma-separated to pre-load a queue. Empty path (`--disk 8=`) soft-powers that unit without media |
+| `--disk <drive>=<image[,image...]>` / `-d` | Mount a D64/G64 image at startup, e.g. `--disk 8=game.d64`; comma-separated to pre-load a queue. Empty path (`--disk 8=`) soft-powers that unit without media |
 | `--prg <file>` / `-p`  | Load a file as PRG at startup                       |
 | `--basic <file>` / `-B`| Load a file as BASIC program at startup             |
-| `--crt <file>`         | Attach a CRT cartridge at startup (types 0, 5, 19)  |
+| `--crt <file>`         | Attach a CRT cartridge at startup (types 0, 5, 7, 8, 15, 17, and 19) |
 | `--swiftlink` / `--no-swiftlink` | Enable SwiftLink/Turbo232 Hayes modem (outbound TCP; default off) |
 | `--swiftlink-base de00|df00` | SwiftLink ACIA base page (default `de00`)      |
 | `--swiftlink-irq none|nmi|irq` | SwiftLink interrupt routing (default `none`) |
@@ -49,20 +50,28 @@ Useful flags:
 | `--printer-dir <path>` | Printer host page output directory (default `prints`) |
 | `--printer-format bmp` | Printer host page format (`bmp` only in v1) |
 | `--sna <file>`         | Load a machine snapshot (`.c64state`) at startup    |
-| `--autorun` / `-a`     | Run automatically after load (combine with `--prg`, `--basic`, or `--disk`) |
-| `--inspector` / `--no-inspector` | Enable Inspector recording (checkpoints; default off). `--inspector-memory=<MiB>` sets the budget (0 or 16..4096) |
+| `--autorun` / `-a`     | Type `RUN` after `--prg` or `--basic`, or `LOAD"*",8` then `RUN` after an empty drive 8 receives a disk image |
+| `--history-memory <MiB>` | CPU flight-recorder budget: `0` off, or `16` through `4096` (default `256`) |
+| `--inspector` / `--no-inspector` | Enable Inspector recording (checkpoints; default off) |
+| `--inspector-memory <MiB>` | Inspector checkpoint budget: `0` off, or `16` through `4096` (default `128`) |
 | `--history-off-on-max` / `--no-history-off-on-max` | Pause the CPU flight recorder (HST1) on max (default on). Keeps retained records; resumes on leave max |
 | `--inspector-off-on-max` / `--no-inspector-off-on-max` | Wipe Inspector Record on max (default on). Does not pause the CPU flight recorder |
-| `--video PAL|NTSC`, `-P`, `-N` | Override the configured video standard for this run |
+| `--video PAL\|NTSC`, `--pal` / `-P`, `--ntsc` / `-N` | Override the configured video standard for this run |
 | `--kbdjoy <0|1|2>`     | Drive the keyboard joystick on the given C64 port (`0` disables) |
 | `--kbdjoy-layout <numpad|wasd>` | Select the keyboard joystick key layout        |
 | `--mouse` / `--no-mouse` | Enable CBM 1351 mouse capture (default off) |
 | `--mouse-port <1|2>`   | Control port for the 1351 (default `1`) |
 | `--turbo <list>` / `-t`| Turbo mode list for Alt+T, e.g. `1,max` (1=normal, 2/`max`=max; `3` rejected) |
-| `--audio-smoke`        | Emit a 440 Hz test tone to verify audio output      |
+| `--audio-smoke` / `-A` | Emit a 440 Hz test tone to verify audio output      |
+| `--audio-record <file>` | Record SID audio to a mono 16-bit WAV. Max turbo still writes this file |
+| `--audio-record-start <seconds>` | Wait this long before the WAV starts |
+| `--audio-record-duration <seconds>` | Length of the WAV. Omit it, or pass `0`, to record until c64m quits |
 
 By default, c64m loads `c64m.ini` from the current directory. The INI file stores
 configuration, window size, debugger layout, and breakpoints.
+Opening `c64m.app` from Finder uses `~/Library/Application Support/c64m/c64m.ini`
+instead, and appends messages to `~/Library/Logs/c64m.log`. The application menu
+can show that log.
 
 ### Video Standards
 
@@ -98,10 +107,12 @@ are not supported.
 compatibility KERNAL trap by default for D64. When a D64 is marked writable,
 `SAVE "NAME",8` writes a PRG into the mounted image and flushes the host `.d64` file.
 If a 1541 ROM is available and `[disk] emulate_1541=1` is set, standard disk loads for
-devices 8 and 9 use the C64 KERNAL IEC routines and the emulated 1541 DOS ROM. Units are
-soft-powered (stepped and on the IEC bus) only after a mount, UI device button, empty
-`--disk N=`, or control `power-drive`. Plain eject leaves power on; power-off (green LED
-or `power-drive N off`) ejects media and powers the unit off.
+devices 8 and 9 use the C64 KERNAL IEC routines and the emulated 1541 DOS ROM. A unit
+answers on the IEC bus when it is powered and a disk image is mounted. A powered
+drive with no disk, and a HostFS folder, stay off the bus. The unit powers on when
+you mount a disk, click **[8]** or **[9]**, click the red power LED, pass an empty
+`--disk N=`, or send `power-drive`. Ejecting the disk leaves the power on. Clicking
+the green LED, or `power-drive N off`, ejects the disk and powers the unit off.
 
 With `[disk] emulate_1541=1`, D64 and G64 use the rotating GCR media path (ROM + IEC).
 **40-track custom loaders need `[disk] emulate_1541=1`.** Trap `$` / LOAD of catalog
@@ -113,9 +124,10 @@ SAVE into G64.
 
 ### PRG and BASIC Files
 
-`--prg <file>` or `-p` loads a file as a PRG at startup. The machine resets, boots
-through KERNAL and BASIC, then injects the file at the load address in its first two
-bytes. Execution continues automatically.
+`--prg <file>` or `-p` places a PRG in memory at startup. The machine resets, boots
+through KERNAL and BASIC, then copies the file into RAM at the load address in its
+first two bytes. BASIC's pointers are left as the boot set them. `--autorun` is what
+types `RUN`.
 
 `--basic <file>` or `-B` loads a file as a BASIC program at startup. The machine resets,
 boots to BASIC, writes the file to RAM at the address in its two-byte header, and
@@ -129,7 +141,8 @@ does not matter.
 `--sna <file>` loads a machine snapshot (`.c64state`) at startup. Disks from `--disk`
 are mounted first; then the snapshot is restored after the runtime is running. When
 `--sna` is present it takes priority over `--crt`, `--prg`, and `--basic` (those
-loaders are not also applied). The snapshot must match the currently loaded ROMs.
+loaders are not also applied). The snapshot must match the BASIC, KERNAL, and
+character ROMs that are loaded now. The 1541 ROM is not part of that check.
 
 You can also restore or write snapshots while the emulator is running:
 
@@ -153,9 +166,24 @@ c64m supports these `.crt` hardware types:
 - **Type 0 (Normal):** generic 8K and 16K cartridges. ROML maps at `$8000-$9FFF` and, for
   16K cartridges, ROMH at `$A000-$BFFF`.
 - **Type 5 (Ocean type 1):** multi-bank game cartridges. Banks are selected by writing
-  to `$DE00` (bit 7 ignored). Mode is by size (VICE): non-512K images use 16K game
-  (same bank at `$8000` and `$A000`); 512K images use 8K. Cart ROM follows the PLA
-  (ROML needs LORAM+HIRAM; ROMH needs HIRAM) so loaders can depack into underlay RAM.
+  to `$DE00` (bit 7 ignored). Mode is by size: images that are not 512K use 16K game
+  (the same bank at `$8000` and `$A000`); a 512K image uses 8K banks. Cart ROM follows
+  the PLA (ROML needs LORAM+HIRAM; ROMH needs HIRAM) so a loader can unpack into the
+  RAM underneath.
+- **Type 7 (Fun Play / Power Play):** up to sixteen 8K banks at `$8000-$9FFF`. The
+  game selects a bank by writing anywhere in `$DE00-$DEFF`. The bank number is
+  scrambled: `((value >> 3) & 7) | ((value & 1) << 3)`. A write whose mode bits
+  (`value & $C6`) equal `$86` turns the cartridge ROM off, so RAM shows at `$8000`.
+  A write whose mode bits are `$00` turns that 8K ROM back on. Any other mode bits
+  leave the on/off lines alone, and the bank still changes.
+- **Type 8 (Super Games):** up to four 16K banks, shown at `$8000-$BFFF`. The game
+  writes anywhere in `$DF00-$DFFF`. The low two bits pick the bank. Bit 2 turns
+  the cartridge off. Bit 3 locks that register until the next reset.
+- **Type 15 (C64GS / System 3):** up to sixty-four 8K banks at `$8000-$9FFF`.
+  Reading or writing anywhere in `$DE00-$DEFF` selects the bank from the low six
+  bits of that address. The byte written is ignored.
+- **Type 17 (Dinamic):** sixteen 8K banks at `$8000-$9FFF`. A read of
+  `$DE00-$DE0F` selects the bank from the low four bits of that address.
 - **Type 19 (Magic Desk / Domark / HES):** multi-bank 8K cartridges. ROML maps at
   `$8000-$9FFF`; the game selects banks by writing to `$DE00`. Bit 7 of that register
   can disable the cartridge so RAM appears at `$8000` instead.
@@ -235,17 +263,19 @@ Pages flush on:
 
 **Misc -> Machine** always shows the printer row (`[4]` or `[5]`, power LED,
 `MPS-803 Printer`, status). Over the control port, `printer-flush` is the same
-fire-and-forget flush (`ok accepted=1`). Enable/dir/format/device are not changed by
-the control port in v1.
+fire-and-forget flush (`ok accepted=1`). Enable, directory, format, and device are
+not changed by the control port in this release. After 500 pages have been written,
+later flushes are dropped and a warning is written to the log.
 
 ### Auto Run
 
 `--autorun` or `-a` can be combined with `--prg`, `--basic`, or `--disk` to start
 execution without any manual key press.
 
-**With `--prg` or `--basic`:** after the file bytes are placed in memory at the BASIC
-warm-start point (`$E38B`), `RUN` followed by Return is injected directly into the
-KERNAL keyboard buffer. The machine begins executing the program immediately.
+**With `--prg` or `--basic`:** once BASIC reaches its warm start (`$E38B`) and the
+file is in memory, c64m types `RUN` and Return into the KERNAL keyboard buffer.
+That is the same `RUN` you would type yourself. A machine-language file starts
+only when that `RUN` can start it, usually because the file is a BASIC stub.
 
 **With `--disk 8=<image>`:** c64m uses a two-phase relay on the BASIC main-loop address:
 
@@ -270,10 +300,10 @@ The file extension determines how the file is handled:
 | `.d64`    | Replace-mount on device 8 (clears that unit's queue; Machine tab shows the selector and Write checkbox like [8] Open) |
 | `.g64`    | Same as `.d64` for G64 (GCR media path) |
 | `.c64state` | Load a saved machine state snapshot                         |
-| `.crt`    | Attach a supported CRT (types 0, 5, 19) and reset with it running |
+| `.crt`    | Attach a supported CRT (types 0, 5, 7, 8, 15, 17, and 19) and reset with it running |
 | `.bas`    | Load as a BASIC program (reset, boot to BASIC, inject, update `$2B-$2E`) |
 | `.t64`    | Extract the first loadable T64 entry and load it like a PRG |
-| anything else | Load as a PRG (reset, boot to BASIC, inject at embedded load address, auto-run) |
+| anything else | Load as a PRG (reset, boot to BASIC, copy the bytes to the load address in the file) |
 
 Extension matching is case-insensitive (`.D64` and `.d64` are treated identically).
 Unlike the `--prg` and `--basic` startup flags, the extension drives the decision when
@@ -284,14 +314,15 @@ detaches the cartridge, so the dropped program boots instead of the cartridge. D
 another `.crt` replaces the current cartridge. See **Cartridges**.
 
 Dropping a `.c64state` file restores the saved machine state. The snapshot must match
-the currently loaded ROMs.
+the BASIC, KERNAL, and character ROMs that are loaded now.
 
 ### Audio
 
 SID audio uses a MOS 6581 register model at `$D400-$D41F` with three voices, ADSR
 envelopes, a Chamberlin state-variable filter, and voice 3 read-back. Audio output uses
-a 48 kHz stereo path through SDL. Turbo mode mutes audio to prevent buffer overflow; SID
-state continues to advance normally.
+a 48 kHz stereo path through SDL. Turbo mode mutes the speakers so the buffer does not
+overflow. SID state still advances. A recording started with `--audio-record` keeps
+writing through max turbo.
 
 ## Interface
 
@@ -340,10 +371,11 @@ view-cycling keys do not work while a dialog is open.
 
 ### Layout
 
-Two splitters divide the debug layout:
+Three splitters divide the debug layout:
 
 - A **vertical splitter** between the C64 display region and the CPU/Disassembly pane.
 - A **horizontal splitter** between the upper and lower halves.
+- A **vertical splitter** between the Memory view and the Misc panel.
 
 Drag the splitters to resize the panes. A **corner handle** at the bottom-right of the C64
 display region moves both splitters together; clicking it without dragging snaps the
@@ -368,7 +400,8 @@ registers are read-only. The Breakpoints tab is the same live list.
 The slider is **oldest retained checkpoint -> live**. Drag is preview only: the C64 does
 not move. The CRT shows that cell's stored still when the Record join finds one,
 otherwise a loud pink fill of the CRT area (`RGB 255,0,255`) while the thumb is down
-(no reconstruct while dragging). Releasing the thumb **lands** (loads the checkpoint at
+and the thumb is not at the live end. The live end keeps the picture that is
+already on screen. Releasing the thumb **lands** (loads the checkpoint at
 or before that time, or live at the right end); the slider snaps to the landed cycle.
 After land the CRT uses the cell's still when present, otherwise paints from the landed
 C64 (no pink watermark). `[-]` / `[+]` step one retained checkpoint (past the newest,
@@ -419,12 +452,14 @@ somewhat lower depending on load.
 
 ### Help
 
-Press **Alt+H** or **ESC** to open or close the in-emulator help overlay. The C64 pauses
+Press **Alt+H** to open the in-emulator help overlay, and **Alt+H** or **Esc** to
+close it. With Help closed, **Esc** is the C64 RUN/STOP key.
+The C64 pauses
 while the overlay is open and resumes when it is dismissed (unless Help was opened over
 Forensics, which was already paused). Help is **modal**: while it is open, only Help
 navigation, **Esc** / **Alt+H** (close), and Quit work -- not F9, Alt+R, step/run, or
-other host chords. Help draws over the CRT underlay; closing it returns to the surface
-that was active (full-screen CRT, Debug Mode, or Forensics).
+other host chords. Help draws on top of the picture. Closing it returns you to the full-screen
+picture, Debug Mode, or Forensics, whichever was open.
 
 The overlay shows one section of the manual at a time in a scrollable content area. A
 navigation bar along the bottom of the overlay contains:
@@ -455,6 +490,7 @@ Keyboard shortcuts active while the help overlay is open:
 | Key | Action |
 |-----|--------|
 | **Left / Right** | Previous / next section |
+| **Up / Down** | Scroll by the scroll-wheel line size |
 | **PageUp / PageDown** | Scroll content up / down by one page |
 | **Home** | Scroll to top of the current section |
 | **End** | Scroll to bottom of the current section |
@@ -472,9 +508,9 @@ full-screen CRT or with F9 Debug Mode up).
 | Transition | Behavior |
 |------------|----------|
 | Open Forensics | **Pauses** if the machine was running. Remembers whether you came from the CRT or the debugger. |
-| **Alt+R** / **Close** | Return to that entry surface. CRT entry resumes only if it was running when Forensics opened. Debugger entry stays paused. |
-| **F9** | Always open the debugger, paused (abandons any CRT resume latch). |
-| Successful **Land before** / **Land exact** | Same as **F9**: debugger, paused. Also selects Misc -> Inspector. Cancel or failed land stays in Forensics. |
+| **Alt+R** / **Close** | Return to that entry surface, and leave Misc on the Inspector tab. CRT entry resumes only if it was running when Forensics opened. Debugger entry stays paused. |
+| **F9** | Open the debugger, paused, on the Inspector tab. |
+| Successful **Land before** / **Land exact** | Same as **F9**. Cancel or a failed land stays in Forensics. |
 | **Esc** | Does **not** leave Forensics (Help still uses Esc). |
 
 FIND requires a paused machine and retained flight-recorder records (the
@@ -542,8 +578,8 @@ When the CPU is paused, all fields are editable:
 - SP, A, X, Y: two hex digits.
 - Flags: `0` (clear) or `1` (set).
 
-The `-` position in the flag row represents the unused bit; it is always 1 and cannot
-be modified.
+The `-` position in the flag row is the unused status bit. While the machine is
+paused you can type `0` or `1` there, the same as the other flags.
 
 ## Disassembly View
 
@@ -603,25 +639,19 @@ it is not drawn while the emulator is running.
 The disassembly view has three source modes that control which bytes are read for
 disassembly:
 
-| Mode    | Mode border | Bytes shown                                              |
-|---------|-------------|----------------------------------------------------------|
-| **Map** | none        | CPU-visible address space (current bank configuration)   |
-| **ROM** | amber       | Physical ROM bytes at ROM addresses, regardless of mapping; RAM elsewhere |
-| **RAM** | blue        | Raw RAM at every address, regardless of any ROM overlay  |
+| Mode    | Bytes shown                                              |
+|---------|----------------------------------------------------------|
+| **Map** | CPU-visible address space (current bank configuration)   |
+| **ROM** | Physical ROM bytes at ROM addresses, regardless of mapping; RAM elsewhere |
+| **RAM** | Raw RAM at every address, regardless of any ROM overlay  |
 
-ROM and RAM draw a colored source-mode border inside the content area. Map has no
-source-mode color; if the view is active, the separate neutral active-view border is
-still shown.
+Right-click the view and choose **Map**, **ROM**, **RAM**, or **Assembly**. The active
+source is marked. **Alt+M** cycles Map, ROM, and RAM while the machine is paused.
+The disassembly keys in the table below also wait until the machine is paused.
+Right-click still changes the source while the machine is running.
 
-Switch modes with **right-click** anywhere in the view (the **Source** group lists all
-three with an asterisk next to the active choice), or with **Alt+M** from the keyboard.
-
-When the emulator is paused, the same popup also shows an **Access** group for the
-address under the disassembly cursor. The four `XXXX` entries are the recorded program
-counters of the last instructions that wrote to that C64 address, oldest retained entry
-first and newest entry last. `0000` means no writer has been recorded for that slot.
-Selecting one of the entries moves the Disassembly cursor to that address, the same kind
-of jump as entering the writer PC with `Alt+A`.
+The writer list for an address lives on the Memory view's right-click, under
+**Access**. Choosing one of those entries moves this cursor to that instruction.
 
 **Alt+O** toggles Assembly mode in this same Disassembly slot while paused.
 The window title stays Disassembly. Turning the mode on follows the PC, so
@@ -640,7 +670,7 @@ unchanged while Assembly mode is off.
 
 | Key             | Action                                                     |
 |-----------------|------------------------------------------------------------|
-| `Alt+A`         | Enter address-jump mode; type four hex digits then Enter   |
+| `Alt+A`         | Enter address-jump mode; the fourth hex digit jumps (paused) |
 | `Alt+B`         | Toggle execute breakpoint at cursor (paused only; same list while Inspecting) |
 | `Alt+O`         | Toggle Assembly mode (paused only)                         |
 | `Alt+M`         | Cycle source mode: Map -> ROM -> RAM -> Map                |
@@ -733,7 +763,7 @@ The memory view has source modes that control which address space is displayed:
 |---------|-------------|----------------------------------------------------------|
 | **Map** | none        | C64 CPU-visible address space (current bank configuration) |
 | **ROM** | amber       | Physical C64 ROM bytes at ROM addresses, regardless of mapping; RAM elsewhere |
-| **RAM** | blue        | Raw C64 RAM at every address, regardless of any ROM overlay |
+| **RAM** | purple      | Raw C64 RAM at every address, regardless of any ROM overlay |
 | **1541 Map 8** | gray | Device 8's 1541 address map, read-only                  |
 | **1541 Map 9** | gray | Device 9's 1541 address map, read-only                  |
 
@@ -758,8 +788,8 @@ does not change the CPU register panel, stepping behavior, breakpoints, or disas
 ### Status Row
 
 The bottom of the Memory view shows the active edit field (`Hex`, `ASCII`, or
-`Address`), the current cursor address as `Address: XXXX`, and whether memory editing
-is currently `editable` or `read-only`.
+`Address`), the cursor as `Address: XXXX`, and a status such as `editable / hi-bit off`
+or `read-only / hi-bit off`. On c64m the hi-bit half stays off.
 
 ### Virtual Views
 
@@ -790,9 +820,12 @@ The scrollbar on the right represents the active view's position in the 64 K spa
 Switching the active view moves the thumb without scrolling the memory itself.
 
 Right-clicking a memory view opens a popup for the view under the pointer. The
-**Source** group changes that view's source mode. The **View** group can **Split** the
-clicked view at the clicked address; when more than one virtual view exists it also
-offers **Join** to dissolve the clicked view.
+**Source** group changes that view's source mode. The **View** group can **Split**
+the clicked view in half. The new view continues just after the top half. A view
+that is only one row tall has no Split. When more than one virtual view exists the
+menu also offers **Join** to dissolve the clicked view. **Alt+F**, while paused,
+opens **Find Memory**: **String** or **Hex**, **Ignore case** for a string, then
+**Find** or **Cancel**.
 
 When the emulator is paused, the popup also shows an **Access** group for the clicked
 address. The four `XXXX` entries are the write history for that C64 address:
@@ -814,8 +847,8 @@ writer PC.
 | `Alt+M`           | Cycle source mode: Map -> ROM -> RAM -> 1541 Map 8 -> 1541 Map 9 -> Map |
 | `Alt+S`           | Open the Symbol Lookup dialog                                |
 | `Alt+X`           | Toggle between hex and ASCII edit modes                      |
-| `Alt+V`           | Split active view at cursor                                  |
-| `Shift+Alt+V`     | Split active view at the start of the cursor row             |
+| `Alt+V`           | Split active view at the start of the cursor row             |
+| `Shift+Alt+V`     | Split active view at the cursor byte                         |
 | `Alt+J`           | Dissolve active view (no-op when only one view exists)       |
 | `Alt+Up`          | Switch focus to the view above                               |
 | `Alt+Down`        | Switch focus to the view below                               |
@@ -927,6 +960,10 @@ nothing.
 **[Eject!]** (hold Shift while clicking **[Eject]**) - Ejects all disks from the queue
 and leaves the drive empty (still powered).
 
+When a disk or a HostFS folder is mounted, a **Write** checkbox sits on that row.
+Tick it to let the guest write. A folder starts writable. A disk image starts
+read-only.
+
 The selector to the right of the buttons shows the basename of the currently mounted
 image (IMAGE queues only; HostFS is a plain label). Clicking it opens a drop-down of
 every image in the queue, plus **Add Disk** at the bottom when the queue is not full.
@@ -1010,7 +1047,7 @@ literally, but their exact bytes are always preserved through the numeric escape
 **[Save]** opens a save dialog and writes a named `.c64state` snapshot.
 
 State snapshots preserve the emulated machine state, RAM, color RAM, CPU, VIC-II, CIA,
-SID, attached cartridge (including Magic Desk multi-bank state), mounted D64/G64
+SID, attached cartridge (including the bank the game had selected), mounted D64/G64
 drive-slot data, and live 1541 drive-object state when real 1541 emulation is on.
 When SwiftLink is present, an optional `SLNK` chunk stores ACIA chip registers and Hayes
 mode flags only. Host SwiftLink enable/base come from Configure/INI/CLI, not from the
@@ -1109,18 +1146,10 @@ your code.
 The call stack shows the chain of active JSR calls reconstructed from the 6510 hardware
 stack each frame. Entries have the form:
 
-```
-E69E | JSR FF59 OLDRST
-```
-
-| Part    | Meaning                                            |
-|---------|----------------------------------------------------|
-| `E69E`  | Address of the JSR instruction                     |
-| `FF59`  | Destination address (subroutine entry)             |
-| `OLDRST`| Symbol name for `$FF59`, when available            |
-
-Clicking either address in an entry moves the Disassembly view cursor to that address.
-Up to 16 entries are displayed; the list has its own scrollbar when there are more.
+Each entry is two clickable pieces. The first is the address of the `JSR`. The
+second is `JSR` plus the symbol for the destination, or `JSR` plus the destination
+address when no symbol is loaded. Clicking either piece moves the Disassembly
+cursor there. The list holds up to 16 entries.
 
 ## Breakpoints
 
@@ -1160,18 +1189,23 @@ it also applies to free-running execution (Run, Step Over, Step Out, and run-N c
 Each entry in the list shows a label and action buttons:
 
 ```
-W[C123-C1FF] (5/10)  [Edit] [Disable] [Clear]
+X [C123-C1FF] (5:10)  [Edit] [Duplicate] [Disable] [View PC] [Clear]
 ```
+
+The tab always starts with **New**. With no breakpoints it says `No breakpoints set`.
+**Clear All** sits at the bottom once two or more breakpoints exist.
 
 | Part           | Meaning                                                        |
 |----------------|----------------------------------------------------------------|
-| `R`, `W`, `RW` | Access type (read, write, or either)                           |
+| `X`, `R`, `W`  | Execute, read, and write. A breakpoint can show more than one letter |
 | `[C123]`       | Address; or `[C123-C1FF]` for a range                          |
-| `(5/10)`       | Counter: total hits / repeat countdown (shown when counter is active) |
-| Action label   | `Fast`, `Slow`, `Swap`, `Type`, or nothing (Break) |
+| `(5)`          | Hits so far                                                    |
+| `(5:10)`       | Hits so far, then the repeat count, when the counter is on    |
 
 - **[Edit]** opens the Breakpoint Editor.
+- **[Duplicate]** copies the breakpoint.
 - **[Disable]** / **[Enable]** toggles the breakpoint without removing it.
+- **[View PC]** moves the Disassembly cursor to the breakpoint address.
 - **[Clear]** deletes the breakpoint.
 
 Breakpoints are persisted in the INI file under the `[DEBUG]` section.
@@ -1181,7 +1215,8 @@ Breakpoints are persisted in the INI file under the `[DEBUG]` section.
 The editor dialog lets you set the address (or address range), access type, mapping
 filter, action, and counters for a breakpoint.
 
-**Access** options: `PC` (execute), `Address Access` (read/write).
+**Access** is three checkboxes: **Execute**, **Read**, and **Write**. **Enabled**
+turns the breakpoint on. The counter fields are **Initial** and **Repeat**.
 
 **Mapping filter** (Map / ROM / RAM): restricts the breakpoint to fire only when the
 CPU's current mapping matches. `Map` means fire regardless of mapping.
@@ -1309,11 +1344,11 @@ data from the most recent runtime snapshot. All sections are collapsible tree vi
 
 | Section       | Contents                                                   |
 |---------------|------------------------------------------------------------|
-| Memory/Banks  | CPU port banking, CPU-visible regions, VIC bank, `$D018` bases |
+| Memory / Banks | CPU port banking, CPU-visible regions, VIC bank, `$D018` bases |
 | VIC-II        | Raster position, IRQ state, all VIC registers, color, sprite state |
-| CIA #1        | Ports A/B, timers A/B, ICR, TOD, alarm                    |
-| CIA #2        | Ports A/B, timers A/B, ICR, TOD, alarm, IEC line state    |
+| CIA           | CIA 1 and CIA 2, each with ports, timers, ICR, TOD, and alarm. CIA 2 also shows the IEC lines |
 | SID           | Voice parameters, filter, read-back registers, last sample |
+| 1541          | Device 8 and device 9 drive state                          |
 | Counters      | Audio overrun/underrun, VIC BA events                      |
 
 The Hardware tab is intended for diagnostics. Clicking values here does not modify
@@ -1334,6 +1369,9 @@ The Assembler tab provides access to the integrated two-pass 6502 assembler.
 | Reset C64       | If checked, resets the machine and waits for BASIC (`$E38B`) before assembling |
 | Rearm one-shots | If checked, re-enables every auto-disabled one-shot breakpoint (`repeat = 0`) and resets its hit counter before assembling |
 | **[Assemble]**  | Assembles the source and loads bytes into C64 RAM            |
+
+**Shift+Alt+A** runs that same assemble from any view. While you are Inspecting,
+c64m leaves the machine on the checkpoint you landed.
 
 When **Reset C64** is checked (the default), assembly waits for BASIC to initialize
 before writing code. This is the safe path for programs that expect a clean BASIC
@@ -1458,7 +1496,7 @@ The ternary form is `condition ? true-expr : false-expr`.
 | `.drowd dw[,dw]*`       | Emit 32-bit big-endian double-words                          |
 | `.drowq qw[,qw]*`       | Emit 64-bit big-endian quad-words                            |
 | `.res l[,b]`            | Reserve `l` bytes, filled with `b` (default `$00`)          |
-| `.align v`              | Advance to the next multiple of `v`, padding with zeros      |
+| `.align v`              | Advance to the next power-of-two boundary of `v`, padding with zeros. `v` has to be a power of two greater than zero |
 | `.string "s"` or `.asciiz "s"` | Emit string bytes; `.asciiz` appends a `\0`         |
 | `.strcode e`            | Set a per-character mapping expression using `_`; see below  |
 | `.include "f"`          | Include and assemble another source file                     |
@@ -1794,7 +1832,7 @@ remain visible across files through the normal scope rules (`game::main`), so th
 loader can reference addresses in the game and vice versa. `file=` writes a raw image;
 `prg=` writes a Commodore PRG (little-endian load address = lowest address emitted for
 that target, then the payload). `file=` and `prg=` are mutually exclusive. An optional
-`dest="..."` names the target for tooling without binding it to a file name.
+`dest="map"` writes the scope into C64 RAM.
 
 The assembler core passes the host-file path, write format, and `dest=` to its host.
 Command-line `am65` uses `file=` / `prg=` to create a separate binary and accepts but
@@ -1856,8 +1894,9 @@ am65 -i <infile> [-o <outfile>] [--prg] [-a <addr>] [-s <symfile|->]
 
 Each output file contains exactly the range of addresses the source emitted into
 (plus a 2-byte PRG header when `--prg` / `prg=` is used). Named `.scope file="..."` /
-`prg="..."` targets are written to their own files (resolved relative to the current
-directory). `dest=` is accepted but ignored. `AM65` is predefined to `1`; no emulator
+`prg="..."` targets, and the `-o` file, are opened at the path you gave. A relative
+path starts from the current directory. An absolute path is used as given. `dest=`
+is accepted but ignored. `AM65` is predefined to `1`; no emulator
 machine symbol is predefined.
 
 `-s` writes address then name: four uppercase hex digits, two spaces, and one
@@ -1949,7 +1988,7 @@ The Keyboard Joystick port selector matches the runtime **Shift+Alt+1** /
 **Shift+Alt+2** assignment; either place can change the active port. Change the layout
 here or with **Shift+Alt+M**. Mouse (1351) matches `--mouse` / `--mouse-port` and the
 `[input]` INI keys; enabling it does not grab the pointer until you **Alt+Click** the
-CRT (see **Mouse (1351)** under Implementation Notes).
+CRT (see **Mouse (1351)** under **Details**).
 
 ### Emulator
 
@@ -2050,8 +2089,10 @@ current directory.
 The `[Video] standard` setting can be overridden for a single launch with `--video PAL`,
 `--video NTSC`, `-P`, or `-N`.
 
-All section names are case-insensitive. Comment lines start with `#`. Saving from the
-emulator removes comments.
+Section and key names are matched exactly, including capitals. `[debug]` holds the
+recorder budgets and `[DEBUG]` holds breakpoints. `[Video]` is not the same section
+as `[video]`. A comment line starts with `;` or `#`. Saving from the emulator
+removes comments.
 
 ### [config]
 
@@ -2086,7 +2127,8 @@ emulator removes comments.
 | `mouse_port`               | `1` or `2`; control port for the 1351 (default `1`) |
 
 The keyboard joystick port can also be set for one launch with `--kbdjoy <0|1|2>`, and
-the layout with `--kbdjoy-layout <numpad|wasd>`. The mouse can also be set with
+the layout with `--kbdjoy-layout <numpad|wasd>`. The command line wants those
+words in lowercase. The INI accepts either case. The mouse can also be set with
 `--mouse` / `--no-mouse` and `--mouse-port <1|2>`.
 
 ### [browse]
@@ -2102,6 +2144,7 @@ dialog's Paths tab). Any missing key defaults to the current working directory.
 | `basic`     | Load/Save Binary with Basic Program ticked                |
 | `text`      | Load/Save Binary with Basic Text ticked                   |
 | `snapshot`  | Save/Load State and the quicksave folder                  |
+| `printer`   | MPS-803 host page output folder (default `prints`)        |
 
 The legacy `[state] quicksave_folder` key is read once and migrated into
 `[browse] snapshot` if the latter is absent, then removed the next time c64m saves
@@ -2194,6 +2237,30 @@ emulate_1541=1
 8_writable=1
 ```
 
+### [swiftlink]
+
+Soft-attach a SwiftLink/Turbo232 with an outbound Hayes modem. The same switches
+are `--swiftlink`, `--swiftlink-base`, `--swiftlink-irq`, and `--swiftlink-pace-baud`.
+
+| Key | Value |
+|-----|-------|
+| `enabled` | `true`/`false` (default `false`) |
+| `base` | `de00` (default) or `df00` |
+| `irq` | `none` (default), `nmi`, or `irq` |
+| `pace_baud` | `true`/`false`. When true, TX and RX wait for the baud rate. Default `false` sends as soon as the chip is written |
+
+### [printer]
+
+One MPS-803-class printer, on IEC device 4 or 5. The same switches are `--printer`,
+`--printer-device`, `--printer-dir`, and `--printer-format`.
+
+| Key | Value |
+|-----|-------|
+| `enabled` | `true`/`false` (default `false`) |
+| `device` | `4` (default) or `5` |
+| `output_dir` | Folder for host page files (default `prints`). c64m creates it when the first page is written |
+| `format` | `bmp` only, until a later release adds more |
+
 ### [assembler]
 
 Persists the Assembler tab state. All keys are optional; absent keys restore to their
@@ -2206,9 +2273,26 @@ defaults on next launch.
 | `use_address`    | `yes` / `no` - Apply `address` as host origin       | `yes`   |
 | `run_address`    | Hex auto-run address, e.g. `8000`                   | `8000`  |
 | `auto_run`       | `yes` / `no` - Jump to run address after assembling | `no`    |
+| `basic_run`      | `yes` / `no` - Fix BASIC pointers and paste `RUN` after assembling | `no` |
 | `reset`          | `yes` / `no` - Reset C64 before assembling          | `yes`   |
 | `rearm_oneshots` | `yes` / `no` - Rearm one-shot breakpoints before assembling | `no` |
 | `auto_adjust_segments` | `yes` / `no` - Retry overlap layouts with suggested starts | `no` |
+
+### [debug]
+
+| Key | Value |
+|-----|-------|
+| `inspector` | Inspector recording; `0` or `1` (default `0`) |
+| `inspector_memory_mb` | Checkpoint budget in MiB; `0` off, or `16` through `4096` (default `128`) |
+| `history_memory_mb` | CPU flight-recorder budget in MiB; `0` off, or `16` through `4096` (default `256`) |
+| `frame_ring_memory_mb` | Frame-ring budget in MiB; `0` off, or `8` through `4096` (default `128`) |
+| `vic_ring_memory_mb` | VIC line-ring budget in MiB; `0` off, or `1` through `1024` (default `16`) |
+| `history_off_on_max` | `true`/`false`. Pause the CPU flight recorder when turbo reaches `max` (default `true`). The records you already have stay, and recording resumes when you leave max |
+| `inspector_off_on_max` | `true`/`false`. Wipe Inspector Record when turbo reaches `max` (default `true`). Leaving max starts a fresh recording if Record was on |
+
+`--history-memory`, `--inspector`, `--inspector-memory`, `--history-off-on-max`, and
+`--inspector-off-on-max` set the same switches for one launch. The frame ring and the
+VIC ring are INI only. How to scrub and search is under **Inspector** and **Forensics**.
 
 ### [DEBUG]
 
@@ -2290,7 +2374,8 @@ Keys listed here are intercepted by the emulator before reaching the C64.
 | **Alt+Click**   | When Mouse (1351) is enabled: click the CRT to capture; Alt+Click again to release |
 | **Shift+Alt+>** | Quicksave state to the snapshot folder (Configure -> Paths)     |
 | **Shift+Alt+<** | Quickload the newest state from the snapshot folder             |
-| **Cmd+Q**       | Quit (macOS)                                               |
+| **Cmd+Q**       | Quit on macOS                                              |
+| **Alt+Q**       | Quit on Windows and Linux                                  |
 
 ### Paste and Clipboard
 
@@ -2334,9 +2419,11 @@ The host keyboard maps semantically to C64 keys. Common mappings:
 | `.`                | .                                      |
 | `/`                | /                                      |
 | backtick           | <- (left-arrow key)                     |
-| `[` or `(`         | @                                      |
-| `\` or `Shift+^`   | ^ (up-arrow key)                       |
-| `]` or `Shift+*`   | *                                      |
+| `'`                | '                                      |
+| `"`                | "                                      |
+| `[` or `@`         | @                                      |
+| `\` or `^`         | ^ (up-arrow key). On a US keyboard `^` is Shift+6 |
+| `]` or `*`         | *                                      |
 
 All ASCII printable characters are mapped where possible. Characters with no C64
 equivalent are silently ignored during paste.
@@ -2401,7 +2488,8 @@ Unsolicited events may arrive with request id `0`, for example
 `0 event state-changed reason=step session=2 cycles=... frame=... epoch=...`. Scripts that
 match replies by id must skip or queue these lines (the bundled Python `Ctl` client
 does). History FIND/NEXT cursors are per asker session; a mutation from any asker
-invalidates active cursors (`CURSOR_STALE` -> re-FIND).
+invalidates active cursors. The reply is `error stale history-cursor-stale`, and
+the next step is to FIND again.
 
 ### Quick Start
 
@@ -2527,6 +2615,7 @@ is still paced by present/vsync (~16 ms class).
 `execution`, `state`, `step`, `turbo`, `frame`, `memory`, `debug-memory`, `call-stack`,
 `input`, `disk`, `file`, `snapshot`, `breakpoints`, `wait`, `assemble`, `symbols`,
 `drive-cpu`, `vic`, `cia`, `run-to-raster`, `history`, `frame-ring`, `vic-ring`,
+`inspector`, `power-drive`,
 `sessions`, `state-changed`, and `printer-flush`. The `snapshot` token means machine
 save/load (`.c64state`) via `load-state` / `save-state`. The `state` token means
 runtime inspection (`get-state`), not file snapshots. `sessions` / `state-changed`
@@ -2602,11 +2691,15 @@ epoch timeline cycle from direction pc address access value opcodes limit
 ```
 
 Ranges are inclusive. `from` is `oldest`, `newest`, or a retained record ID.
-Access values are `execute`, `opcode`, `operand`, `data-read`, `data-write`,
-`dummy-read`, `rmw-dummy-write`, `stack-read`, `stack-write`, or `vector-read`.
-Aliases are `fetch`, `read`, `write`, and `data`. Opcode patterns contain 1..32
-comma-separated bytes and may use `?` nibble wildcards, for example
-`A9,??,8D`.
+`opcode`, `operand`, `dummy-read`, `stack-read`, `stack-write`, and `vector-read`
+match that one kind of bus access. `read` and `data-read` match a data read, an
+opcode fetch, an operand read, a dummy read, a stack read, or a vector read.
+`write` and `data-write` match a data write, an RMW dummy write, or a stack write.
+`data` matches a data read or a data write. `execute` and `fetch` are accepted
+and do not narrow the search; use `pc=` when you want a particular instruction.
+Opcode patterns contain 1 to 32 comma-separated bytes and may use `?` nibble
+wildcards, for example `A9,??,8D`. `history-next` defaults to 64 hits.
+`history-read` defaults to 32 records before the hit and 8 after.
 
 Find, next, and read return a counted binary `data history` response with
 metadata:
@@ -2617,10 +2710,11 @@ epoch=N count=N cursor=N more=0|1 oldest=N newest=N
 
 The payload is little-endian HST1: a 24-byte header followed by records with a
 48-byte header and 8-byte bus-access entries. Use
-`tools/c64_control_client.py` to validate and decode it. There is one search
-cursor; execution, reset, recording control, state load, or direct machine
-mutation makes it stale. Searches use a 10 second timeout; other deferred
-commands use the standard 2 second timeout.
+`tools/c64_control_client.py` to validate and decode it. Each connected asker has
+its own search cursor. Execution, reset, recording control, a state load, or a
+direct machine change makes that cursor stale. `history-find` and `assemble`
+wait up to 10 seconds. `history-next`, `history-read`, and the other deferred
+commands wait 2 seconds.
 
 ### Frame Ring
 
@@ -2629,7 +2723,7 @@ screen showed. It keeps the most recent completed frames in memory so a glitch
 that lasted a single frame can still be retrieved after you notice it and pause,
 which is typically a second and about fifty frames later.
 
-The default budget is 128 MiB, roughly 206 PAL frames or four seconds at 50 fps.
+The default budget is 128 MiB, about 827 PAL frames, or roughly 16 seconds at 50 fps.
 Set it with `[debug] frame_ring_memory_mb`; `0` disables the ring and other valid
 values are 8 through 4096.
 
@@ -2648,8 +2742,9 @@ returns `not-found` rather than a substituted neighbour. Payloads are identical
 to `get-frame` in the same format.
 
 These commands answer immediately and work while the machine runs, although the
-retained window keeps moving until you pause. Turbo max and breakpoint Fast both
-keep live paint, so the ring keeps recording. Loading a machine state clears the
+retained window keeps moving until you pause. While Inspector Record is off,
+max turbo and a Fast breakpoint keep the ring recording. Entering max with
+Record on clears the ring along with Record. Loading a machine state clears the
 ring.
 
 Each retained frame carries its machine cycle, which is the key for searching the
@@ -2918,6 +3013,8 @@ action.
 | `save-state <path>` | Save a machine snapshot (`.c64state`) |
 | `mount-d64 <device> <path>` | Mount a D64 on device 8 or 9 |
 | `unmount-disk <device>` | Unmount device 8 or 9 |
+| `power-drive <8\|9> [on\|off]` | Power that drive. A bare `power-drive 8` powers it on |
+| `get-drive-cpu <8\|9>` | Text snapshot of that 1541 CPU and drive |
 | `get-disk-status <device>` | Return mounted/status information |
 
 Boolean flags accept `0`, `1`, `false`, or `true`. Paths may contain spaces. For
@@ -2991,7 +3088,7 @@ tab, so a script can build code, find where a routine landed, and set a breakpoi
 
 | Command | Meaning |
 |---------|---------|
-| `assemble [address=<hex>] [run-address=<hex>] [auto-run=0\|1] [reset=0\|1] <source-path>` | Assemble a source file into the machine |
+| `assemble [address=<hex>] [run-address=<hex>] [auto-run=0\|1] [basic-run=0\|1] [reset=0\|1] <source-path>` | Assemble a source file into the machine |
 | `find-symbol <name>` | Resolve a label from the published enabled symbol set |
 
 The optional `key=value` settings precede the source path and may appear in any order.
@@ -3004,6 +3101,7 @@ defaults are the same:
 | `address` | `$8000` | Host default origin; source may re-anchor with `* =` / `.org` before any bytes are emitted |
 | `run-address` | same as `address` | PC used when `auto-run` is on |
 | `auto-run` | `0` | Run the assembled code after a successful build |
+| `basic-run` | `0` | Fix the BASIC pointers and paste `RUN`. Combining this with `auto-run=1` is an error |
 | `reset` | `1` | Reset the machine and return to BASIC before assembling |
 
 Before assembling, the control port pauses the machine so the result lands in a defined
@@ -3409,5 +3507,6 @@ geometry is one click away in either mode.
 
 ## Versions
 
-15 July 2026
-:   Version 1.0 - Around 120 hours into the project.
+Version 3.2, 11 November 2026.
+
+Version 1.0, 15 July 2026. Around 120 hours into the project.
