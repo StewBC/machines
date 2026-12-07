@@ -1883,6 +1883,55 @@ static void test_history_off_on_max_options(void) {
     remove("test_history_off_on_max.ini");
 }
 
+static void test_break_address(void) {
+    app_options options;
+    uint16_t address = 0;
+    char *good[] = {
+        "test_app_options",
+        "--noini",
+        "--break",
+        "$C000",
+    };
+    char *bad[] = {
+        "test_app_options",
+        "--noini",
+        "--break",
+        "zz",
+    };
+
+    if (!app_options_parse_break_address("$C000", &address) || address != 0xC000u) {
+        fprintf(stderr, "break $C000\n");
+        exit(1);
+    }
+    if (!app_options_parse_break_address("0x00ff", &address) || address != 0x00ffu) {
+        fprintf(stderr, "break 0x00ff\n");
+        exit(1);
+    }
+    if (!app_options_parse_break_address("FFFF", &address) || address != 0xFFFFu) {
+        fprintf(stderr, "break FFFF\n");
+        exit(1);
+    }
+    if (app_options_parse_break_address("10000", &address) ||
+        app_options_parse_break_address("zz", &address) ||
+        app_options_parse_break_address("", &address)) {
+        fprintf(stderr, "break accepted a bad address\n");
+        exit(1);
+    }
+
+    if (!app_options_load_startup(&options, 4, good)) {
+        fprintf(stderr, "break startup should accept $C000\n");
+        exit(1);
+    }
+    expect_string("break text", "$C000", options.breakpoint);
+    app_options_destroy(&options);
+
+    if (app_options_load_startup(&options, 4, bad)) {
+        fprintf(stderr, "break startup should reject zz\n");
+        app_options_destroy(&options);
+        exit(1);
+    }
+}
+
 static void test_headless_requires_control_port(void) {
     app_options options;
     char *argv[] = {
@@ -2323,6 +2372,7 @@ int main(void) {
     test_inspector_options();
     test_inspector_off_on_max_options();
     test_history_off_on_max_options();
+    test_break_address();
     test_headless_requires_control_port();
     test_headless_with_control_port();
     test_crt_path_with_spaces();

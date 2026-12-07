@@ -347,23 +347,17 @@ static bool parse_opcodes_token(
     return true;
 }
 
-/*
- * Access name → mask. Returns true on success.
- * execute/fetch: special — has_access cleared by caller (mask unused).
- */
-static bool access_mask_from_name(
-    const char *name,
-    uint16_t *mask,
-    bool *is_execute)
+/* Access name to mask. Returns true on success.
+   execute/fetch select instruction records (RUNTIME_HISTORY_ACCESS_EXECUTE). */
+static bool access_mask_from_name(const char *name, uint16_t *mask)
 {
-    if (name == NULL || mask == NULL || is_execute == NULL) {
+    if (name == NULL || mask == NULL) {
         return false;
     }
-    *is_execute = false;
     *mask = 0u;
 
     if (strcmp(name, "execute") == 0 || strcmp(name, "fetch") == 0) {
-        *is_execute = true;
+        *mask = RUNTIME_HISTORY_ACCESS_EXECUTE;
         return true;
     }
     if (strcmp(name, "opcode") == 0) {
@@ -487,17 +481,11 @@ bool runtime_history_parse_find_options(
             query->has_address = true;
         } else if (strcmp(key, "access") == 0) {
             uint16_t mask = 0u;
-            bool is_execute = false;
-            if (!access_mask_from_name(value, &mask, &is_execute)) {
+            if (!access_mask_from_name(value, &mask)) {
                 return false;
             }
-            if (is_execute) {
-                query->has_access = false;
-                query->access_mask = 0u;
-            } else {
-                query->has_access = true;
-                query->access_mask = mask;
-            }
+            query->has_access = true;
+            query->access_mask = mask;
         } else if (strcmp(key, "direction") == 0) {
             if (strcmp(value, "forward") == 0) {
                 query->direction = RUNTIME_HISTORY_QUERY_FORWARD;

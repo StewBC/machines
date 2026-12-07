@@ -21,8 +21,8 @@
 #include <stdint.h>
 
 enum {
-    /* ~157k lines, about 500 PAL frames or 10 seconds at 50 fps. Records are
-       small, so this is cheap next to the frame ring. */
+    /* About 161k lines, about 517 PAL frames, about 10 seconds at 50 fps.
+       Each record is 104 bytes, so this is cheap next to the frame ring. */
     RUNTIME_VIC_RING_DEFAULT_MEMORY_MB = 16,
     RUNTIME_VIC_RING_MAX_MEMORY_MB = 1024
 };

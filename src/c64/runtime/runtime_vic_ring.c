@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef char runtime_vic_ring_record_is_104_bytes[
+    sizeof(vicii_line_record) == 104u ? 1 : -1];
+
 static uint32_t runtime_vic_ring_tail(const runtime_vic_ring *ring) {
     return (ring->head + ring->capacity - ring->count) % ring->capacity;
 }

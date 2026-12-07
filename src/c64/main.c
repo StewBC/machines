@@ -7906,6 +7906,24 @@ static bool run_headless_loop(
     return true;
 }
 
+static bool install_startup_breakpoint(runtime_client *client, const app_options *options)
+{
+    uint16_t address;
+
+    if (options == NULL || options->breakpoint == NULL || options->breakpoint[0] == '\0') {
+        return true;
+    }
+    if (!app_options_parse_break_address(options->breakpoint, &address)) {
+        fprintf(stderr, "--break expects a hex address from 0 to FFFF\n");
+        return false;
+    }
+    if (!runtime_client_set_execute_breakpoint(client, address)) {
+        fprintf(stderr, "--break failed to install\n");
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     app_options options;
     runtime *rt = NULL;
@@ -8105,7 +8123,9 @@ int main(int argc, char **argv) {
             runtime_client_load_bin(client, options.basic_path, 0, true, true, true, false);
         }
 
-        if (!run_headless_loop(client, &options, control)) {
+        if (!install_startup_breakpoint(client, &options)) {
+            exit_code = 1;
+        } else if (!run_headless_loop(client, &options, control)) {
             exit_code = 1;
         }
 
@@ -8248,7 +8268,9 @@ int main(int argc, char **argv) {
         runtime_client_load_bin(client, options.basic_path, 0, true, true, true, false);
     }
 
-    if (!run_main_loop(window, client, ui, &options, control)) {
+    if (!install_startup_breakpoint(client, &options)) {
+        exit_code = 1;
+    } else if (!run_main_loop(window, client, ui, &options, control)) {
         exit_code = 1;
     }
 

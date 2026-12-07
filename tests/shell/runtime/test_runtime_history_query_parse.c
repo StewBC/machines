@@ -191,12 +191,18 @@ int main(void)
     expect_true(
         "access execute",
         parse("access=execute", &query, &from_kind, &from_id, &limit));
-    expect_true("execute no access", !query.has_access);
+    expect_true(
+        "execute mask",
+        query.has_access &&
+            query.access_mask == RUNTIME_HISTORY_ACCESS_EXECUTE);
 
     expect_true(
         "access fetch",
         parse("access=fetch", &query, &from_kind, &from_id, &limit));
-    expect_true("fetch no access", !query.has_access);
+    expect_true(
+        "fetch mask",
+        query.has_access &&
+            query.access_mask == RUNTIME_HISTORY_ACCESS_EXECUTE);
 
     expect_true(
         "access operand",

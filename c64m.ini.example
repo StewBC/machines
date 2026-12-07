@@ -93,7 +93,7 @@ turbo_speeds = 1,max
 ; IEC address is 4 (default) or 5. One printer, not both at once.
 ; CLI: --printer / --no-printer, --printer-device 4|5,
 ;      --printer-dir <path>, --printer-format bmp
-;      (png|pdf unlock in a later PR with the encoders — do not list early)
+;      (png|pdf unlock in a later PR with the encoders - do not list early)
 ; enabled = false
 ; device = 4
 ; output_dir = prints

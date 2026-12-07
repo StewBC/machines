@@ -3390,9 +3390,11 @@ void vicii_begin_cycle(vicii *v, const c64_bus_t *bus, uint64_t abs_cycle) {
     v->reg11_delay = v->registers[VICII_REG_CONTROL_1];
 }
 
-/* Fill and emit one end-of-line derived-state record. Only reached when an
-   observer is installed, so a machine with nothing recording pays one NULL
-   test per raster line. */
+/* Fill and emit one end-of-line record. The VIC calls this only when an
+   observer is installed. The observer stays installed while the ring budget
+   is above zero, including after recording is turned off. Recording off
+   still builds the record and then drops it. A budget of 0 leaves the
+   observer unset, so a quiet machine pays one NULL test per raster line. */
 static void vicii_emit_line_record(vicii *v) {
     vicii_line_record record;
     uint8_t n;

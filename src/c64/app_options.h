@@ -133,6 +133,8 @@ typedef struct app_options {
     char *printer_format; /* "bmp" only */
 } app_options;
 
+/* Hex address for --break: optional '$' or '0x', then hex digits, 0..FFFF. */
+bool app_options_parse_break_address(const char *text, uint16_t *out_address);
 /* Returns 0xDE00 or 0xDF00 from options->swiftlink_base (default DE00). */
 uint16_t app_options_swiftlink_base_addr(const app_options *options);
 /* Maps options->swiftlink_irq to the machine enum (default NONE). */

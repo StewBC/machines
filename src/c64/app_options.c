@@ -1927,6 +1927,31 @@ static bool preparse_ini_options(app_options *options, int argc, char **argv, bo
     return true;
 }
 
+bool app_options_parse_break_address(const char *text, uint16_t *out_address)
+{
+    const char *p = text;
+    char *end = NULL;
+    unsigned long addr;
+
+    if (out_address == NULL || p == NULL || p[0] == '\0') {
+        return false;
+    }
+    if (p[0] == '$') {
+        p++;
+    } else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        p += 2;
+    }
+    if (p[0] == '\0') {
+        return false;
+    }
+    addr = strtoul(p, &end, 16);
+    if (end == p || *end != '\0' || addr > 0xfffful) {
+        return false;
+    }
+    *out_address = (uint16_t)addr;
+    return true;
+}
+
 static bool parse_command_line_overrides(app_options *options, int argc, char **argv)
 {
     int defaults = 0;
@@ -2118,7 +2143,7 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
     argparse_init(&argparse, parse_options, usages, 0);
     argparse_describe(
         &argparse,
-        "\nc64m — Commodore 64 emulator with integrated debugger.",
+        "\nc64m - Commodore 64 emulator with integrated debugger.",
         "\nDisk: form <drive>=<image>; use -d/--disk per drive.\n"
         "  Comma-separated images (e.g. -d 8=a.d64,b.d64) pre-load a multi-image queue.\n"
         "  Empty path (-d 8=) soft-powers that unit without media.\n");
@@ -2148,6 +2173,12 @@ static bool parse_command_line_overrides(app_options *options, int argc, char **
         options->use_ini = false;
     }
     if (breakpoint != NULL) {
+        uint16_t break_address = 0;
+
+        if (!app_options_parse_break_address(breakpoint, &break_address)) {
+            fprintf(stderr, "--break expects a hex address from 0 to FFFF\n");
+            return false;
+        }
         replace_string(&options->breakpoint, breakpoint);
     }
     if (!apply_disk_args(options, argc, argv)) {

@@ -145,6 +145,9 @@ typedef struct frontend_memory_view_state {
     bool request_pending;
     bool scrollbar_dragging;
     float scrollbar_grab_offset;
+    /* Text column ignores bit 7 while this is set. Default off. Session only. */
+    bool highbit_ascii;
+    bool highbit_user_set;
 } frontend_memory_view_state;
 
 typedef debugger_context_popup frontend_context_popup_state;
@@ -6356,7 +6359,8 @@ static void frontend_memview_fill_search_pane(frontend *ui, memview_pane_state *
         dst->rows = src->rows;
         dst->initialized = src->initialized;
         dst->request_pending = src->request_pending;
-        dst->highbit_ascii = false;
+        dst->highbit_ascii = src->highbit_ascii;
+        dst->highbit_user_set = src->highbit_user_set;
     }
 }
 
@@ -6372,6 +6376,8 @@ static void frontend_memview_apply_search_pane(frontend *ui, const memview_pane_
     ui->memory_views[idx].cursor_address = pane->views[idx].cursor_address;
     ui->memory_views[idx].view_address = pane->views[idx].view_address;
     ui->memory_views[idx].request_pending = pane->views[idx].request_pending;
+    ui->memory_views[idx].highbit_ascii = pane->views[idx].highbit_ascii;
+    ui->memory_views[idx].highbit_user_set = pane->views[idx].highbit_user_set;
 }
 
 
@@ -6544,7 +6550,8 @@ static void frontend_draw_memory(frontend *ui, struct nk_rect bounds, const fron
         dst->color_slot = src->color_slot;
         dst->initialized = src->initialized;
         dst->request_pending = src->request_pending;
-        dst->highbit_ascii = false;
+        dst->highbit_ascii = src->highbit_ascii;
+        dst->highbit_user_set = src->highbit_user_set;
     }
     memset(&ops, 0, sizeof(ops));
     ops.ctx = ui;
@@ -6586,6 +6593,8 @@ static void frontend_draw_memory(frontend *ui, struct nk_rect bounds, const fron
         dst->color_slot = src->color_slot;
         dst->initialized = src->initialized;
         dst->request_pending = src->request_pending;
+        dst->highbit_ascii = src->highbit_ascii;
+        dst->highbit_user_set = src->highbit_user_set;
     }
 }
 

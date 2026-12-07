@@ -51,6 +51,7 @@ Useful flags:
 | `--printer-format bmp` | Printer host page format (`bmp` only in v1) |
 | `--sna <file>`         | Load a machine snapshot (`.c64state`) at startup    |
 | `--autorun` / `-a`     | Type `RUN` after `--prg` or `--basic`, or `LOAD"*",8` then `RUN` after an empty drive 8 receives a disk image |
+| `--break <addr>` / `-b` | Install an execute breakpoint at a hex address (`$`, `0x`, or bare hex, from `0` to `FFFF`) |
 | `--history-memory <MiB>` | CPU flight-recorder budget: `0` off, or `16` through `4096` (default `256`) |
 | `--inspector` / `--no-inspector` | Enable Inspector recording (checkpoints; default off) |
 | `--inspector-memory <MiB>` | Inspector checkpoint budget: `0` off, or `16` through `4096` (default `128`) |
@@ -789,7 +790,9 @@ does not change the CPU register panel, stepping behavior, breakpoints, or disas
 
 The bottom of the Memory view shows the active edit field (`Hex`, `ASCII`, or
 `Address`), the cursor as `Address: XXXX`, and a status such as `editable / hi-bit off`
-or `read-only / hi-bit off`. On c64m the hi-bit half stays off.
+or `read-only / hi-bit off`. Click that status to turn hi-bit on for the view.
+The text column then ignores bit 7, so a reverse-video byte shows as its base
+character. The choice starts off and lasts for the session.
 
 ### Virtual Views
 
@@ -2695,8 +2698,8 @@ Ranges are inclusive. `from` is `oldest`, `newest`, or a retained record ID.
 match that one kind of bus access. `read` and `data-read` match a data read, an
 opcode fetch, an operand read, a dummy read, a stack read, or a vector read.
 `write` and `data-write` match a data write, an RMW dummy write, or a stack write.
-`data` matches a data read or a data write. `execute` and `fetch` are accepted
-and do not narrow the search; use `pc=` when you want a particular instruction.
+`data` matches a data read or a data write. `execute` and `fetch` match
+instruction records. `pc=` still narrows which instruction.
 Opcode patterns contain 1 to 32 comma-separated bytes and may use `?` nibble
 wildcards, for example `A9,??,8D`. `history-next` defaults to 64 hits.
 `history-read` defaults to 32 records before the hit and 8 after.

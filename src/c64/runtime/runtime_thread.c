@@ -1497,8 +1497,9 @@ static void runtime_vic_line_observer(void *user, const vicii_line_record *recor
     (void)runtime_vic_ring_push(&rt->vic_ring, record);
 }
 
-/* Install the hook only when the ring can actually store something, so a
-   disabled ring costs one NULL test per raster line inside the VIC. */
+/* Install the hook when the ring has storage. A budget of 0 leaves the
+   observer unset, so the VIC pays one NULL test per raster line. Recording
+   off keeps the observer: the line record is still built, then dropped. */
 static void runtime_vic_ring_sync_observer(runtime *rt) {
     if (rt == NULL) {
         return;
